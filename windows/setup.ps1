@@ -80,6 +80,11 @@ if (-not $SkipPath) {
     }
 }
 
+$envCfg = Join-Path $HOME '.config\environment-setup'
+New-Item -ItemType Directory -Force -Path $envCfg | Out-Null
+"ENV_SETUP_ROOT=$Root" | Set-Content -Path (Join-Path $envCfg 'env.ps1') -Encoding utf8
+Write-Host "  wrote env.ps1 (ENV_SETUP_ROOT)" -ForegroundColor Green
+
 Write-Host ""
 Write-Host "Done. Open a new pwsh session to load profiles." -ForegroundColor Cyan
 Write-Host "Optional: copy secrets.env.example to secrets.env and fill values." -ForegroundColor DarkGray

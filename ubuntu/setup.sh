@@ -80,6 +80,18 @@ fi
 echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
 echo "  wrote env.sh (ENV_SETUP_ROOT)"
 
+
+# Portable shared bin scripts
+if [ -d "${REPO_ROOT}/shared/bin" ]; then
+  for f in "${REPO_ROOT}/shared/bin"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    cp -a "$f" "$HOME/.local/bin/$base"
+    chmod +x "$HOME/.local/bin/$base" || true
+    echo "  shared-bin $base"
+  done
+fi
+
 echo "Done. Run: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
 echo "Third-party tools: uv, oh-my-posh, gh, node/npm — install separately as needed."

@@ -745,3 +745,20 @@ function download-zscout {
     Write-Host "Done: $outZip" -ForegroundColor Green
     Write-Host "Next: expand the zip, then flash the .img (Raspberry Pi Imager / Win32DiskImager)." -ForegroundColor DarkGray
 }
+
+
+#region Environment-setup secrets
+$__envSecrets = Join-Path $HOME '.config\environment-setup\secrets.env'
+if (Test-Path -LiteralPath $__envSecrets) {
+    Get-Content -LiteralPath $__envSecrets | ForEach-Object {
+        $line = $_.Trim()
+        if (-not $line -or $line.StartsWith('#')) { return }
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+            $name = $Matches[1]
+            $val = $Matches[2].Trim().Trim('"').Trim("'")
+            Set-Item -Path "Env:$name" -Value $val
+        }
+    }
+}
+Remove-Variable __envSecrets -ErrorAction SilentlyContinue
+#endregion

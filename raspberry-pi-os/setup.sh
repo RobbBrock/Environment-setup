@@ -41,5 +41,17 @@ cp -a "${REPO_ROOT}/shared/secrets.env.example" \
 # Pi-friendly note: strip WSL-only WARP path noise is left to the user when editing bashrc.
 mkdir -p "$HOME/.config/environment-setup"
 echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
+
+# Portable shared bin scripts
+if [ -d "${REPO_ROOT}/shared/bin" ]; then
+  for f in "${REPO_ROOT}/shared/bin"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    cp -a "$f" "$HOME/.local/bin/$base"
+    chmod +x "$HOME/.local/bin/$base" || true
+    echo "  shared-bin $base"
+  done
+fi
+
 echo "Done. Run: source ~/.bashrc"
 echo "Review ~/.bashrc for WSL-specific paths (e.g. /mnt/c/...) and adjust for the Pi."

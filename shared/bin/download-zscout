@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Download zSCOUT-image-CM5 release assets via gh (portable)
+set -euo pipefail
+REPO="${ZSCOUT_IMAGE_REPO:-Bulzi-Org/zSCOUT-image-CM5}"
+OUT="${1:-${ZSCOUT_OUT_DIR:-$HOME/RaspberryPi}}"
+TAG="${2:-}"
+command -v gh >/dev/null || { echo "gh CLI required" >&2; exit 1; }
+mkdir -p "$OUT"
+if [ -z "$TAG" ]; then
+  TAG="$(gh release view --repo "$REPO" --json tagName -q .tagName)"
+fi
+echo "Downloading $REPO $TAG -> $OUT"
+gh release download "$TAG" --repo "$REPO" --dir "$OUT" --clobber
+echo "Done. Assemble multi-part zip if needed (see Windows download-zscout)."
+ls -la "$OUT" | head -30

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Placeholder portable OmniRoute updater — override if you have a local script.
+set -euo pipefail
+if [ -x "$HOME/.local/bin/update-omniroute.local" ]; then
+  exec "$HOME/.local/bin/update-omniroute.local" "$@"
+fi
+echo "No update-omniroute.local found. On Windows use update-omniroute.ps1."
+exit 0

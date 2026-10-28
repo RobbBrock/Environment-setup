@@ -1,0 +1,39 @@
+# ~/.zshrc — Environment-setup (macOS)
+export PATH="$HOME/.local/bin:$PATH"
+for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  if [ -x "$_brew" ]; then
+    eval "$("$_brew" shellenv)"
+    break
+  fi
+done
+unset _brew
+
+if [ -f "$HOME/.config/environment-setup/secrets.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$HOME/.config/environment-setup/secrets.env"
+  set +a
+fi
+
+if [ -f "$HOME/.config/environment-setup/env.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.config/environment-setup/env.sh"
+fi
+
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
+alias ci='code-insiders'
+
+if command -v oh-my-posh >/dev/null 2>&1; then
+  eval "$(oh-my-posh init zsh)"
+fi
+
+if [ -d "$HOME/.config/environment-setup/overlays" ]; then
+  for _ov in "$HOME/.config/environment-setup/overlays"/*.sh; do
+    [ -f "$_ov" ] || continue
+    # shellcheck disable=SC1090
+    . "$_ov"
+  done
+  unset _ov
+fi

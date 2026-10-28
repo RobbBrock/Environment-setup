@@ -28,21 +28,14 @@ done
 
 # zsh: source bashrc-compatible file if no custom zshrc managed yet
 ZSHRC="${HOME}/.zshrc"
-if [[ ! -f "${ZSHRC}" ]] || [[ "${FORCE}" == "1" ]]; then
+if [[ -f "${OS_ROOT}/profile/zshrc" ]]; then
   backup_if_exists "${ZSHRC}"
-  cat > "${ZSHRC}" <<'EOF'
-# Managed starter from RobbBrock/Environment-setup (macOS)
-export PATH="$HOME/.local/bin:$PATH"
-if [ -f "$HOME/.config/environment-setup/secrets.env" ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . "$HOME/.config/environment-setup/secrets.env"
-  set +a
-fi
-# Optional: mirror bash aliases by sourcing bashrc interactive sections carefully,
-# or maintain a dedicated zsh config over time.
-EOF
-  echo "  wrote ~/.zshrc starter"
+  cp -a "${OS_ROOT}/profile/zshrc" "${ZSHRC}"
+  echo "  profile .zshrc"
+elif [[ ! -f "${ZSHRC}" ]] || [[ "${FORCE}" == "1" ]]; then
+  backup_if_exists "${ZSHRC}"
+  echo "export PATH="$HOME/.local/bin:$PATH"" > "${ZSHRC}"
+  echo "  wrote minimal ~/.zshrc"
 fi
 
 shopt -s nullglob
@@ -60,4 +53,16 @@ cp -a "${REPO_ROOT}/shared/secrets.env.example" \
 
 mkdir -p "$HOME/.config/environment-setup"
 echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
+
+# Portable shared bin scripts
+if [ -d "${REPO_ROOT}/shared/bin" ]; then
+  for f in "${REPO_ROOT}/shared/bin"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    cp -a "$f" "$HOME/.local/bin/$base"
+    chmod +x "$HOME/.local/bin/$base" || true
+    echo "  shared-bin $base"
+  done
+fi
+
 echo "Done. Open a new terminal or: source ~/.zshrc"
