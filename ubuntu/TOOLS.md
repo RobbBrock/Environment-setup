@@ -1,0 +1,9 @@
+# Ubuntu / WSL tools
+| Tool | Install |
+|------|---------|
+| build-essential | `sudo apt install build-essential` |
+| gh | https://cli.github.com/ or apt |
+| uv | https://docs.astral.sh/uv/ |
+| oh-my-posh | https://ohmyposh.dev |
+| Node | NodeSource or nvm |
+| python3-pip / venv | `sudo apt install python3-pip python3-venv` |
