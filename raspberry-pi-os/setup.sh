@@ -39,5 +39,7 @@ cp -a "${REPO_ROOT}/shared/secrets.env.example" \
   "${HOME}/.config/environment-setup/secrets.env.example" 2>/dev/null || true
 
 # Pi-friendly note: strip WSL-only WARP path noise is left to the user when editing bashrc.
+mkdir -p "$HOME/.config/environment-setup"
+echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
 echo "Done. Run: source ~/.bashrc"
 echo "Review ~/.bashrc for WSL-specific paths (e.g. /mnt/c/...) and adjust for the Pi."

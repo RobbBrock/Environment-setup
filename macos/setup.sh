@@ -58,4 +58,6 @@ shopt -u nullglob
 cp -a "${REPO_ROOT}/shared/secrets.env.example" \
   "${HOME}/.config/environment-setup/secrets.env.example" 2>/dev/null || true
 
+mkdir -p "$HOME/.config/environment-setup"
+echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
 echo "Done. Open a new terminal or: source ~/.zshrc"

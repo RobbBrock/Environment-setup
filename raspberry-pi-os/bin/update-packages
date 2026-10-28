@@ -32,7 +32,9 @@ else echo "VS Code CLI skipped (UPDATE_VSCODE_CLI=1 to enable)"; fi
 need copilot && { echo_section "Copilot"; copilot update && record Copilot OK || record Copilot FAILED; }
 need grok && { echo_section "Grok"; grok update && record Grok OK || record Grok FAILED; }
 if need rpi-eeprom-update; then echo_section "Pi EEPROM (status)"; sudo rpi-eeprom-update || true; record "rpi-eeprom-status" OK; fi
-if [ -f "${ENV_SETUP_ROOT:-}/shared/update/uv.sh" ]; then . "${ENV_SETUP_ROOT}/shared/update/uv.sh" || true; fi
+_ROOT="${ENV_SETUP_ROOT:-}"
+if [ -z "$_ROOT" ] && [ -f "$HOME/.config/environment-setup/env.sh" ]; then . "$HOME/.config/environment-setup/env.sh"; _ROOT="${ENV_SETUP_ROOT:-}"; fi
+if [ -n "$_ROOT" ] && [ -f "$_ROOT/shared/update/load-all.sh" ]; then . "$_ROOT/shared/update/load-all.sh"; fi
 echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
 fail=0
 for row in "${RESULTS[@]:-}"; do

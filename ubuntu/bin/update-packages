@@ -47,9 +47,16 @@ if need copilot; then echo_section "Updating GitHub Copilot CLI"; if copilot upd
 if need grok; then echo_section "Updating Grok Build CLI"; if grok update; then record Grok OK; else record Grok FAILED; fi; else echo "grok not found; skipping"; fi
 
 # Optional modules if present (filled in Phase 2 via shared)
-if [ -f "${ENV_SETUP_ROOT:-}/shared/update/uv.sh" ]; then
+# Shared feature modules (uv/pipx/cargo/...)
+_ROOT="${ENV_SETUP_ROOT:-}"
+if [ -z "$_ROOT" ] && [ -f "$HOME/.config/environment-setup/env.sh" ]; then
   # shellcheck disable=SC1091
-  . "${ENV_SETUP_ROOT}/shared/update/uv.sh" || true
+  . "$HOME/.config/environment-setup/env.sh"
+  _ROOT="${ENV_SETUP_ROOT:-}"
+fi
+if [ -n "$_ROOT" ] && [ -f "$_ROOT/shared/update/load-all.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$_ROOT/shared/update/load-all.sh"
 fi
 
 echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="

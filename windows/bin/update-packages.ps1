@@ -234,6 +234,16 @@ if (Get-Command mise -ErrorAction SilentlyContinue) {
     } catch { $results['mise'] = 'FAILED'; Write-Warning "mise: $_" }
 }
 
+
+# ── GitHub Copilot CLI ────────────────────────────────────────────────────────
+if (Get-Command copilot -ErrorAction SilentlyContinue) {
+    Write-Section 'GitHub Copilot CLI'
+    try {
+        copilot update
+        $results['Copilot CLI'] = 'OK'
+    } catch { $results['Copilot CLI'] = 'FAILED'; Write-Warning "Copilot CLI: $_" }
+}
+
 # ── Grok Build ────────────────────────────────────────────────────────────────
 if (Get-Command grok -ErrorAction SilentlyContinue) {
     Write-Section 'Grok Build'

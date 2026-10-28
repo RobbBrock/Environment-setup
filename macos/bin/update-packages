@@ -41,7 +41,9 @@ install_vscode_cli insider vscode_cli_insiders code-insiders && record "VS Code 
 need copilot && { echo_section "Copilot"; copilot update && record Copilot OK || record Copilot FAILED; }
 need grok && { echo_section "Grok"; grok update && record Grok OK || record Grok FAILED; }
 
-if [ -f "${ENV_SETUP_ROOT:-}/shared/update/uv.sh" ]; then . "${ENV_SETUP_ROOT}/shared/update/uv.sh" || true; fi
+_ROOT="${ENV_SETUP_ROOT:-}"
+if [ -z "$_ROOT" ] && [ -f "$HOME/.config/environment-setup/env.sh" ]; then . "$HOME/.config/environment-setup/env.sh"; _ROOT="${ENV_SETUP_ROOT:-}"; fi
+if [ -n "$_ROOT" ] && [ -f "$_ROOT/shared/update/load-all.sh" ]; then . "$_ROOT/shared/update/load-all.sh"; fi
 
 echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
 fail=0
