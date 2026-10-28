@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# macOS bootstrap — reuses Ubuntu-style bash profiles as a starting point.
-# Prefer zsh on modern macOS; this also writes ~/.zshrc to source bashrc-compatible bits if needed.
+# Raspberry Pi OS (Debian-based) bootstrap.
 set -euo pipefail
 
 OS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${OS_ROOT}/.." && pwd)"
+REPO_ROOT="$(cd "${OS_ROOT}/../.." && pwd)"
 FORCE="${FORCE:-0}"
 
-echo "Environment-setup macOS install"
+echo "Environment-setup Raspberry Pi OS install"
 mkdir -p "${HOME}/.local/bin" "${HOME}/.config/environment-setup"
 
 backup_if_exists() {
@@ -26,18 +25,6 @@ for pair in "bashrc:.bashrc" "bash_profile:.bash_profile" "profile:.profile"; do
   echo "  profile ${pair##*:}"
 done
 
-# zsh: source bashrc-compatible file if no custom zshrc managed yet
-ZSHRC="${HOME}/.zshrc"
-if [[ -f "${OS_ROOT}/profile/zshrc" ]]; then
-  backup_if_exists "${ZSHRC}"
-  cp -a "${OS_ROOT}/profile/zshrc" "${ZSHRC}"
-  echo "  profile .zshrc"
-elif [[ ! -f "${ZSHRC}" ]] || [[ "${FORCE}" == "1" ]]; then
-  backup_if_exists "${ZSHRC}"
-  echo "export PATH="$HOME/.local/bin:$PATH"" > "${ZSHRC}"
-  echo "  wrote minimal ~/.zshrc"
-fi
-
 shopt -s nullglob
 for f in "${OS_ROOT}/bin"/*; do
   base="$(basename "${f}")"
@@ -51,6 +38,7 @@ shopt -u nullglob
 cp -a "${REPO_ROOT}/shared/secrets.env.example" \
   "${HOME}/.config/environment-setup/secrets.env.example" 2>/dev/null || true
 
+# Pi-friendly note: strip WSL-only WARP path noise is left to the user when editing bashrc.
 mkdir -p "$HOME/.config/environment-setup"
 echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
 
@@ -65,4 +53,5 @@ if [ -d "${REPO_ROOT}/shared/bin" ]; then
   done
 fi
 
-echo "Done. Open a new terminal or: source ~/.zshrc"
+echo "Done. Run: source ~/.bashrc"
+echo "Review ~/.bashrc for WSL-specific paths (e.g. /mnt/c/...) and adjust for the Pi."

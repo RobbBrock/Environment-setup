@@ -3,7 +3,7 @@
 set -euo pipefail
 
 OS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${OS_ROOT}/.." && pwd)"
+REPO_ROOT="$(cd "${OS_ROOT}/../.." && pwd)"
 FORCE="${FORCE:-0}"
 
 echo "Environment-setup Ubuntu install"

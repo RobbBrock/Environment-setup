@@ -13,10 +13,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
-if (-not (Test-Path (Join-Path $PSScriptRoot 'bin'))) {
-    $Root = $PSScriptRoot
+# $PSScriptRoot is os/windows — repo root is two levels up
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not (Test-Path (Join-Path $Root 'shared'))) {
+    # fallback if layout differs
+    $Root = Split-Path -Parent $PSScriptRoot
 }
+
 $WinRoot = $PSScriptRoot
 $BinSrc = Join-Path $WinRoot 'bin'
 $ProfSrc = Join-Path $WinRoot 'profile'
@@ -28,7 +31,7 @@ if (-not (Test-Path (Join-Path $HOME 'OneDrive\Documents'))) {
 }
 
 Write-Host "Environment-setup Windows install" -ForegroundColor Cyan
-Write-Host "  repo windows/: $WinRoot"
+Write-Host "  repo os/windows/: $WinRoot"
 Write-Host "  profiles -> $PsDoc"
 Write-Host "  bin      -> $LocalBin"
 

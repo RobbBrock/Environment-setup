@@ -4,10 +4,10 @@ Personal developer environment for **RobbBrock**: shell profiles, custom command
 
 | Folder | Target |
 |--------|--------|
-| `windows/` | Windows 10/11 (PowerShell 7) |
-| `ubuntu/` | Ubuntu Desktop/Server and **WSL Ubuntu** |
-| `macos/` | macOS (bash + zsh starter) |
-| `raspberry-pi-os/` | Raspberry Pi OS |
+| `os/windows/` | Windows 10/11 (PowerShell 7) |
+| `os/ubuntu/` | Ubuntu Desktop/Server and **WSL Ubuntu** |
+| `os/macos/` | macOS (bash + zsh starter) |
+| `os/raspberry-pi/` | Raspberry Pi OS |
 
 This repo is **not** part of zSCOUT or other product organizations.
 
@@ -23,14 +23,14 @@ cd Environment-setup
 ```powershell
 .\setup.ps1
 # or
-.\windows\setup.ps1
+.\os\windows\setup.ps1
 ```
 
 **Ubuntu / WSL / Raspberry Pi OS / macOS:**
 
 ```bash
-chmod +x setup.sh windows/setup.ps1 2>/dev/null || true
-chmod +x ubuntu/setup.sh macos/setup.sh raspberry-pi-os/setup.sh
+chmod +x setup.sh os/windows/setup.ps1 2>/dev/null || true
+chmod +x os/ubuntu/setup.sh os/macos/setup.sh os/raspberry-pi/setup.sh
 ./setup.sh
 ```
 
@@ -51,14 +51,15 @@ Environment-setup/
   setup.ps1 / setup.sh          # auto-detect OS and install
   docs/                         # SAC incident, baselines
   shared/                       # secrets example, helpers
-  windows/
-    setup.ps1
-    profile/                    # PowerShell profiles + oh-my-posh theme
-    bin/                        # custom *.ps1 / *.cmd (not large vendor binaries)
-  ubuntu/ | macos/ | raspberry-pi-os/
-    setup.sh
-    profile/                    # bashrc, profile, …
-    bin/                        # custom shell scripts
+  os/
+    windows/
+      setup.ps1
+      profile/                  # PowerShell profiles + oh-my-posh theme
+      bin/                      # custom *.ps1 / *.cmd (not large vendor binaries)
+    ubuntu/ | macos/ | raspberry-pi/
+      setup.sh
+      profile/                  # bashrc, profile, …
+      bin/                      # custom shell scripts
 ```
 
 ## What gets installed
@@ -78,7 +79,7 @@ Large third-party binaries are installed by their own installers (documented per
 - Node/npm, Python, Scoop/Winget packages
 - Claude CLI, Warp/Oz, Copilot CLI, etc.
 
-See `windows/TOOLS.md` and each OS `README.md`.
+See `os/windows/TOOLS.md` and each `os/*/README.md`.
 
 ## Docs
 
@@ -86,7 +87,7 @@ See `windows/TOOLS.md` and each OS `README.md`.
 - [Windows baseline](docs/windows-baseline.md)
 - [WSL/Ubuntu baseline](docs/wsl-baseline.md)
 - [macOS baseline](docs/macos-baseline.md)
-- [Raspberry Pi OS baseline](docs/raspberry-pi-os-baseline.md)
+- [Raspberry Pi OS baseline](docs/raspberry-pi-baseline.md)
 - [Parity matrix](docs/parity-matrix.md)
 
 ## Canonical clone location (this PC)

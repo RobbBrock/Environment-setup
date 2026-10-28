@@ -34,21 +34,21 @@ Write-Host "Environment-setup bootstrap -> $target" -ForegroundColor Cyan
 
 switch ($target) {
     'Windows' {
-        $script = Join-Path $RepoRoot 'windows\setup.ps1'
+        $script = Join-Path $RepoRoot 'os\windows\setup.ps1'
         if ($Force) { & $script -Force } else { & $script }
     }
     'macOS' {
-        $sh = Join-Path $RepoRoot 'macos/setup.sh'
+        $sh = Join-Path $RepoRoot 'os/macos/setup.sh'
         if ($Force) { $env:FORCE = '1' }
         bash $sh
     }
     'RaspberryPiOS' {
-        $sh = Join-Path $RepoRoot 'raspberry-pi-os/setup.sh'
+        $sh = Join-Path $RepoRoot 'os/raspberry-pi/setup.sh'
         if ($Force) { $env:FORCE = '1' }
         bash $sh
     }
     default {
-        $sh = Join-Path $RepoRoot 'ubuntu/setup.sh'
+        $sh = Join-Path $RepoRoot 'os/ubuntu/setup.sh'
         if ($Force) { $env:FORCE = '1' }
         bash $sh
     }
