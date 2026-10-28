@@ -1,0 +1,49 @@
+# Windows baseline
+
+Primary shell: **PowerShell 7** (`pwsh`) at `C:\Users\robb_`.
+
+## Key tools
+
+| Tool | Typical location / notes |
+|------|--------------------------|
+| Git for Windows | `C:\Program Files\Git\` — system `http.sslBackend=schannel` |
+| Python 3.14 | `C:\Users\robb_\AppData\Local\Programs\Python\Python314\` |
+| pip | CMD shims in `Scripts\` → `python -m pip` (see application-control doc) |
+| uv | `C:\Users\robb_\.local\bin\uv.exe` (and shims) |
+| Scoop / Winget | Used by `update-packages` |
+| npm (global) | Updated via npm section of `update-packages` |
+| User bin scripts | `C:\Users\robb_\.local\bin\` |
+
+## update-packages (Windows)
+
+| File | Role |
+|------|------|
+| `C:\Users\robb_\.local\bin\update-packages.cmd` | Launcher |
+| `C:\Users\robb_\.local\bin\update-packages.ps1` | Implementation |
+
+Typical managers touched (when present):
+
+1. uv self-update  
+2. Scoop  
+3. Winget  
+4. npm (global)  
+5. uv tools (`uv tool upgrade --all`)  
+6. pip (via `python -m pip`, with SAC shim repair)  
+7. pipx, Chocolatey, cargo, gem, mise (if installed)  
+8. Grok Build  
+
+### pip section behavior (post–SAC fix)
+
+- Detect non-venv `python` on PATH.
+- `python -m pip install --upgrade pip`
+- Re-assert `pip*.cmd` shims if unsigned `pip*.exe` reappear.
+- List/upgrade outdated packages only through `python -m pip`.
+
+## PATH preferences
+
+- Prefer Windows PowerShell at the machine root for general host maintenance (not WSL), unless the task is Linux-specific.
+- Prefer `python -m pip` over bare `pip.exe` for reliability under SAC.
+
+## Related doc
+
+- [application-control-and-tooling.md](application-control-and-tooling.md)

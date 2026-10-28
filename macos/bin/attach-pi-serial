@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Re-attach the Pi serial USB-UART adapter to WSL via usbipd-win (Windows side).
+# Usage: attach-pi-serial [BUSID]   (default: 2-6)
+set -euo pipefail
+
+BUSID="${1:-2-6}"
+
+# usbipd.exe is a Windows tool and is not on WSL's PATH by default; locate it.
+USBIPD=""
+if command -v usbipd.exe >/dev/null 2>&1; then
+    USBIPD="$(command -v usbipd.exe)"
+elif [ -x "/mnt/c/Program Files/usbipd-win/usbipd.exe" ]; then
+    USBIPD="/mnt/c/Program Files/usbipd-win/usbipd.exe"
+else
+    echo "usbipd.exe not found. On Windows run: winget install usbipd" >&2
+    exit 1
+fi
+
+echo "==> Detaching ${BUSID} (if attached)..."
+"$USBIPD" detach --busid "$BUSID" >/dev/null 2>&1 || true
+sleep 1
+
+echo "==> Attaching ${BUSID} to WSL..."
+"$USBIPD" attach --wsl --busid "$BUSID"
+
+echo "==> Waiting for /dev/ttyUSB0 ..."
+for _ in $(seq 1 10); do
+    if [ -e /dev/ttyUSB0 ]; then
+        ls -l /dev/ttyUSB*
+        echo "==> Ready. Connect with:  tio -b 115200 /dev/ttyUSB0"
+        exit 0
+    fi
+    sleep 1
+done
+
+echo "Attached, but /dev/ttyUSB0 did not appear within 10s." >&2
+echo "Check 'dmesg | tail' for the driver (ch341/cp210x/ftdi_sio)." >&2
+exit 1

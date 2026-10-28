@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Watch Raspberry Pi serial and fork to ~/serial.log
+#
+
+tio -b 115200 --log --log-file ~/serial.log /dev/ttyUSB0
+
+echo "In the agent's pane: tail -n 100 ~/serial.log to see the last 100 lines of the serial log."

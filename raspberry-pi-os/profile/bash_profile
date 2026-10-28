@@ -1,0 +1,32 @@
+# Source .profile if it exists
+if [ -f "$HOME/.profile" ]; then
+    . "$HOME/.profile"
+fi
+
+# NOTE: ~/.profile (sourced above) already sources ~/.bashrc for bash shells,
+# so it is intentionally NOT sourced again here (prevents double-sourcing/PATH dupes).
+
+# Warp shell integration
+# Notify Warp of shell integration version
+printf "\e]1337;ShellIntegrationVersion=1;shell=bash\007"
+
+# Hook to notify Warp before each command
+__warp_preexec() {
+    printf "\e]133;C\007"
+}
+
+# Hook to notify Warp after each command
+__warp_precmd() {
+    local exit_status=$?
+    printf "\e]133;D;%s\007" "$exit_status"
+    printf "\e]133;A\007"
+}
+
+# Set up command execution hooks
+if [[ -z "$PROMPT_COMMAND" ]]; then
+    PROMPT_COMMAND="__warp_precmd"
+else
+    PROMPT_COMMAND="__warp_precmd;$PROMPT_COMMAND"
+fi
+
+trap '__warp_preexec' DEBUG

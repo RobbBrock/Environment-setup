@@ -1,0 +1,86 @@
+<#
+.SYNOPSIS
+  Install RobbBrock Environment-setup profiles and bin scripts on Windows.
+.DESCRIPTION
+  Copies PowerShell profiles and custom ~/.local/bin scripts from this repo.
+  Ensures ~/.local/bin is on the user PATH. Does not vendor large third-party
+  binaries (uv, claude, etc.) — install those separately (see README).
+#>
+[CmdletBinding()]
+param(
+    [switch] $SkipPath,
+    [switch] $Force
+)
+
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path (Join-Path $PSScriptRoot 'bin'))) {
+    $Root = $PSScriptRoot
+}
+$WinRoot = $PSScriptRoot
+$BinSrc = Join-Path $WinRoot 'bin'
+$ProfSrc = Join-Path $WinRoot 'profile'
+
+$LocalBin = Join-Path $HOME '.local\bin'
+$PsDoc = Join-Path $HOME 'OneDrive\Documents\PowerShell'
+if (-not (Test-Path (Join-Path $HOME 'OneDrive\Documents'))) {
+    $PsDoc = Join-Path $HOME 'Documents\PowerShell'
+}
+
+Write-Host "Environment-setup Windows install" -ForegroundColor Cyan
+Write-Host "  repo windows/: $WinRoot"
+Write-Host "  profiles -> $PsDoc"
+Write-Host "  bin      -> $LocalBin"
+
+New-Item -ItemType Directory -Force -Path $LocalBin | Out-Null
+New-Item -ItemType Directory -Force -Path $PsDoc | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $HOME '.config\environment-setup') | Out-Null
+
+# Profiles
+$profileMap = @{
+    'profile.ps1'                        = (Join-Path $PsDoc 'profile.ps1')
+    'Microsoft.PowerShell_profile.ps1'   = (Join-Path $PsDoc 'Microsoft.PowerShell_profile.ps1')
+    'my-theme.omp.json'                  = (Join-Path $PsDoc 'my-theme.omp.json')
+}
+foreach ($name in $profileMap.Keys) {
+    $src = Join-Path $ProfSrc $name
+    if (-not (Test-Path $src)) { continue }
+    $dst = $profileMap[$name]
+    if ((Test-Path $dst) -and -not $Force) {
+        $bak = "$dst.bak-$(Get-Date -Format 'yyyyMMddHHmmss')"
+        Copy-Item $dst $bak -Force
+        Write-Host "  backup $dst -> $bak" -ForegroundColor DarkGray
+    }
+    Copy-Item $src $dst -Force
+    Write-Host "  profile $name" -ForegroundColor Green
+}
+
+# Bin scripts (skip reference dumps unless Force)
+Get-ChildItem $BinSrc -File | ForEach-Object {
+    if ($_.Name -match '^(path|orig_system_path)\.txt$') { return }
+    Copy-Item $_.FullName (Join-Path $LocalBin $_.Name) -Force
+    Write-Host "  bin $($_.Name)" -ForegroundColor Green
+}
+
+# Secrets example
+$secExample = Join-Path $Root 'shared\secrets.env.example'
+$secDest = Join-Path $HOME '.config\environment-setup\secrets.env.example'
+if (Test-Path $secExample) {
+    Copy-Item $secExample $secDest -Force
+}
+
+if (-not $SkipPath) {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($userPath -notlike "*$LocalBin*") {
+        [Environment]::SetEnvironmentVariable('Path', "$LocalBin;$userPath", 'User')
+        $env:Path = "$LocalBin;$env:Path"
+        Write-Host "  added $LocalBin to user PATH" -ForegroundColor Green
+    } else {
+        Write-Host "  user PATH already contains .local\bin" -ForegroundColor DarkGray
+    }
+}
+
+Write-Host ""
+Write-Host "Done. Open a new pwsh session to load profiles." -ForegroundColor Cyan
+Write-Host "Optional: copy secrets.env.example to secrets.env and fill values." -ForegroundColor DarkGray
+Write-Host "Third-party tools (install separately): uv, oh-my-posh, gh, git, python, scoop/winget packages." -ForegroundColor DarkGray

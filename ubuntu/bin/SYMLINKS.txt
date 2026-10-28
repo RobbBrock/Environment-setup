@@ -1,0 +1,6 @@
+LINK agent -> /home/robb/.grok/bin/agent
+LINK code -> /home/robb/.local/vscode-cli/code
+LINK code-insiders -> /home/robb/.local/vscode-cli/code-insiders
+LINK grok -> /home/robb/.grok/bin/grok
+LINK specify -> /home/robb/.local/share/uv/tools/specify-cli/bin/specify
+LINK warp -> /home/robb/.warp/tui/current/warp-tui-stable

@@ -1,0 +1,62 @@
+#!/bin/bash
+
+echo_section() {
+    echo ""
+    echo "=========================================="
+    echo " $1"
+    echo "=========================================="
+}
+
+# Ensure user-local bin is on PATH for this script (and future shells already set this in bashrc)
+export PATH="$HOME/.local/bin:$PATH"
+VSCODE_CLI_DIR="$HOME/.local/vscode-cli"
+mkdir -p "$VSCODE_CLI_DIR" "$HOME/.local/bin"
+
+# APT
+echo_section "Updating APT packages"
+sudo apt-get update
+sudo apt-get upgrade -y
+sudo apt-get autoremove -y
+
+# Snap
+echo_section "Updating Snap packages"
+sudo snap refresh
+
+# npm
+echo_section "Updating global npm packages"
+sudo npm update -g --fund=false
+
+# VS Code CLI (stable)
+echo_section "Updating VS Code CLI (stable)"
+curl -Lk 'https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64' \
+  --output "$VSCODE_CLI_DIR/vscode_cli.tar.gz" && \
+  tar -xf "$VSCODE_CLI_DIR/vscode_cli.tar.gz" -C "$VSCODE_CLI_DIR/" && \
+  ln -sfn "$VSCODE_CLI_DIR/code" "$HOME/.local/bin/code" && \
+  "$HOME/.local/bin/code" --version
+
+# VS Code CLI (insiders)
+echo_section "Updating VS Code CLI (insiders)"
+curl -Lk 'https://code.visualstudio.com/sha/download?build=insider&os=cli-alpine-x64' \
+  --output "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" && \
+  tar -xf "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" -C "$VSCODE_CLI_DIR/" && \
+  ln -sfn "$VSCODE_CLI_DIR/code-insiders" "$HOME/.local/bin/code-insiders" && \
+  "$HOME/.local/bin/code-insiders" --version
+
+# GitHub Copilot CLI
+echo_section "Updating GitHub Copilot CLI"
+if command -v copilot &> /dev/null; then
+    copilot update
+else
+    echo "GitHub Copilot CLI not found. Skipping..."
+fi
+
+# Grok Build CLI
+echo_section "Updating Grok Build CLI"
+if command -v grok &> /dev/null; then
+    grok update
+else
+    echo "Grok Build CLI not found. Skipping..."
+fi
+
+echo ""
+echo "All packages updated successfully!"

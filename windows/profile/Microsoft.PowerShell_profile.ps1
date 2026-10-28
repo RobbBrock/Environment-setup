@@ -1,0 +1,747 @@
+# PowerShell profile — Oh My Posh + quality-of-life
+# Works in Warp (TERM_PROGRAM=WarpTerminal), Windows Terminal, VS Code, etc.
+
+#region Host / pwsh paths
+# Always prefer the stable PowerShell 7 install over PATH / WindowsApps shims.
+$script:PwshExe = 'C:\Program Files\PowerShell\7\pwsh.exe'
+if (-not (Test-Path -LiteralPath $script:PwshExe)) {
+    $cmd = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source -and (Test-Path -LiteralPath $cmd.Source)) {
+        $script:PwshExe = $cmd.Source
+    }
+}
+# Session-visible copy for scripts / agents
+$global:PwshExe = $script:PwshExe
+#endregion
+
+#region PATH hygiene
+# Ensure ~/.local/bin is on PATH; drop blanks and case-insensitive duplicates for this session.
+function Repair-SessionPath {
+    $sep = [System.IO.Path]::PathSeparator
+    $localBin = Join-Path $HOME '.local\bin'
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $out = [System.Collections.Generic.List[string]]::new()
+
+    if (Test-Path -LiteralPath $localBin) {
+        [void]$seen.Add($localBin)
+        [void]$out.Add($localBin)
+    }
+
+    foreach ($raw in ($env:Path -split [regex]::Escape($sep))) {
+        if ([string]::IsNullOrWhiteSpace($raw)) { continue }
+        $p = $raw.Trim().Trim('"')
+        if ([string]::IsNullOrWhiteSpace($p)) { continue }
+        if (-not $seen.Add($p)) { continue }
+        [void]$out.Add($p)
+    }
+
+    $env:Path = ($out -join $sep)
+}
+Repair-SessionPath
+#endregion
+
+#region Oh My Posh
+# Prefer custom theme; fall back to stock if missing.
+# Cache init to a .ps1 and dot-source it — avoids Invoke-Expression + line-stream parse errors
+# (Missing closing '}' on oh-my-posh-core) that break profile load / shell startup.
+# Note: `oh-my-posh init pwsh` — trailing "pwsh" is the shell *name* for OMP, not an exe path.
+$ompTheme = Join-Path $HOME 'OneDrive\Documents\PowerShell\my-theme.omp.json'
+if (-not (Test-Path -LiteralPath $ompTheme)) {
+    $ompTheme = Join-Path $env:POSH_THEMES_PATH 'jandedobbeleer.omp.json'
+}
+$ompInitScript = Join-Path $HOME 'OneDrive\Documents\PowerShell\oh-my-posh.init.ps1'
+if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
+    try {
+        $needsRegen = -not (Test-Path -LiteralPath $ompInitScript)
+        if (-not $needsRegen -and (Test-Path -LiteralPath $ompTheme)) {
+            $needsRegen = (Get-Item -LiteralPath $ompTheme).LastWriteTimeUtc -gt (Get-Item -LiteralPath $ompInitScript).LastWriteTimeUtc
+        }
+        if ($needsRegen) {
+            $initText = & oh-my-posh init pwsh --config $ompTheme --print 2>$null | Out-String
+            if ([string]::IsNullOrWhiteSpace($initText)) {
+                throw 'oh-my-posh init returned empty script'
+            }
+            Set-Content -LiteralPath $ompInitScript -Value $initText -Encoding utf8
+        }
+        . $ompInitScript
+    }
+    catch {
+        Write-Warning "oh-my-posh init failed: $($_.Exception.Message)"
+    }
+}
+#endregion
+
+#region Modules
+if (Get-Module -ListAvailable -Name Terminal-Icons) {
+    Import-Module Terminal-Icons -ErrorAction SilentlyContinue
+}
+# Optional: uncomment if you install posh-git
+# if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git -ErrorAction SilentlyContinue }
+#endregion
+
+#region UpdateOmniRoute module
+Import-Module UpdateOmniRoute -Force -ErrorAction SilentlyContinue
+#endregion UpdateOmniRoute module
+
+#region PSReadLine
+if (Get-Module -ListAvailable -Name PSReadLine) {
+    Import-Module PSReadLine -ErrorAction SilentlyContinue
+    # Prediction needs interactive VT; never let this abort profile load (agents / redirected stdout).
+    try {
+        $interactiveVt = $Host.Name -eq 'ConsoleHost' -and
+            -not [Console]::IsOutputRedirected -and
+            -not [Console]::IsErrorRedirected -and
+            ($Host.UI.SupportsVirtualTerminal -eq $true)
+        if ($interactiveVt) {
+            Set-PSReadLineOption -PredictionSource History -ErrorAction Stop
+            Set-PSReadLineOption -PredictionViewStyle ListView -ErrorAction SilentlyContinue
+        }
+        else {
+            Set-PSReadLineOption -PredictionSource None -ErrorAction SilentlyContinue
+        }
+    }
+    catch {
+        try { Set-PSReadLineOption -PredictionSource None -ErrorAction SilentlyContinue } catch { }
+    }
+    # Set-PSReadLineOption -EditMode Windows
+}
+#endregion
+
+#region Helpers & aliases
+function DirA {
+    Get-ChildItem @args -Attributes D, H, R, S, Archive
+}
+function ShowPath {
+    $i = 0
+    foreach ($p in ($env:Path -split [System.IO.Path]::PathSeparator)) {
+        $i++
+        '{0:D2}: {1}' -f $i, $p
+    }
+}
+function show-path { ShowPath }
+function reclone-zscout {
+    <#
+    .SYNOPSIS
+      Replace the local zSCOUT backup checkout with a fresh recursive clone from GitHub.
+    .DESCRIPTION
+      Deletes S:\Bulzi\GitHub\Bulzi-Org\zSCOUT, then runs git clone --recurse-submodules
+      from https://github.com/Bulzi-Org/zSCOUT.git. Use -Force to skip confirmation.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [switch] $Force
+    )
+
+    $parent = 'S:\Bulzi\GitHub\Bulzi-Org'
+    $repo = Join-Path $parent 'zSCOUT'
+    $remote = 'https://github.com/Bulzi-Org/zSCOUT.git'
+
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        throw 'git was not found on PATH.'
+    }
+
+    if (-not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+
+    $target = "$repo from $remote with recursive submodules"
+    if ($Force -or $PSCmdlet.ShouldProcess($target, 'Delete existing checkout and reclone')) {
+        if (Test-Path -LiteralPath $repo) {
+            Remove-Item -LiteralPath $repo -Recurse -Force
+        }
+
+        git -C $parent clone --recurse-submodules $remote
+        if ($LASTEXITCODE -ne 0) {
+            throw "git clone failed with exit code $LASTEXITCODE."
+        }
+
+        git -C $repo --no-pager status --short --branch
+        git -C $repo --no-pager submodule status --recursive
+    }
+}
+
+function Clear-Temp {
+    <#
+    .SYNOPSIS
+      Empty common temp folders without removing the folders themselves.
+    .DESCRIPTION
+      Deletes contents of user TEMP/TMP, C:\Temp (if present), and C:\Windows\Temp.
+      Root folders are left in place (empty when possible). In-use files are skipped.
+      C:\Windows\Temp cleanup elevates via UAC when the current session is not admin.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [switch] $Force
+    )
+
+    $ErrorActionPreference = 'Continue'
+
+    $roots = [System.Collections.Generic.List[string]]::new()
+    foreach ($candidate in @(
+            $env:TEMP,
+            $env:TMP,
+            (Join-Path $env:LOCALAPPDATA 'Temp'),
+            'C:\Temp',
+            'C:\Windows\Temp'
+        )) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+        try {
+            $full = [System.IO.Path]::GetFullPath($candidate)
+        }
+        catch {
+            continue
+        }
+        if (-not ($roots | Where-Object { $_.Equals($full, [StringComparison]::OrdinalIgnoreCase) })) {
+            [void]$roots.Add($full)
+        }
+    }
+
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+
+function Clear-TempRootLocal {
+        param(
+            [Parameter(Mandatory)][string] $Root
+        )
+
+        $result = [pscustomobject]@{
+            Path      = $Root
+            Exists    = $false
+            Removed   = 0
+            Failed    = 0
+            Remaining = $null
+            Notes     = @()
+        }
+
+        if (-not (Test-Path -LiteralPath $Root)) {
+            $result.Notes += 'path does not exist (skipped)'
+            return $result
+        }
+
+        $result.Exists = $true
+        if (-not $PSCmdlet.ShouldProcess($Root, 'Empty folder contents')) {
+            $result.Notes += 'WhatIf/skipped'
+            return $result
+        }
+
+        try {
+            $children = @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction Stop)
+        }
+        catch {
+            $result.Failed++
+            $result.Notes += "list failed: $($_.Exception.Message)"
+            return $result
+        }
+
+        foreach ($item in $children) {
+            try {
+                Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                $result.Removed++
+            }
+            catch {
+                $result.Failed++
+                $result.Notes += "skip $($item.Name): $($_.Exception.Message)"
+            }
+        }
+
+        try {
+            $result.Remaining = @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction Stop).Count
+        }
+        catch {
+            $result.Remaining = $null
+            $result.Notes += "recount failed: $($_.Exception.Message)"
+        }
+
+        return $result
+    }
+
+    $windowsTemp = 'C:\Windows\Temp'
+    $needsElevation = -not $isAdmin -and (
+        $roots | Where-Object { $_.Equals($windowsTemp, [StringComparison]::OrdinalIgnoreCase) }
+    )
+
+    $results = [System.Collections.Generic.List[object]]::new()
+
+    foreach ($root in $roots) {
+        if ($needsElevation -and $root.Equals($windowsTemp, [StringComparison]::OrdinalIgnoreCase)) {
+            # Clean Windows\Temp in an elevated child so locked/system items can be removed when possible.
+            $pwsh = if ($global:PwshExe -and (Test-Path -LiteralPath $global:PwshExe)) {
+                $global:PwshExe
+            }
+            else {
+                'C:\Program Files\PowerShell\7\pwsh.exe'
+            }
+            $log = Join-Path $env:TEMP ("clear-temp-windows-{0}.log" -f [guid]::NewGuid().ToString('N'))
+            $elevScript = @"
+`$ErrorActionPreference = 'Continue'
+`$root = 'C:\Windows\Temp'
+`$removed = 0; `$failed = 0; `$notes = [System.Collections.Generic.List[string]]::new()
+if (-not (Test-Path -LiteralPath `$root)) {
+    "EXISTS=0`nREMOVED=0`nFAILED=0`nREMAINING=`nNOTES=path does not exist" | Set-Content -LiteralPath '$log' -Encoding utf8
+    exit 0
+}
+try { `$children = @(Get-ChildItem -LiteralPath `$root -Force -ErrorAction Stop) }
+catch {
+    "EXISTS=1`nREMOVED=0`nFAILED=1`nREMAINING=`nNOTES=list failed: `$(`$_.Exception.Message)" | Set-Content -LiteralPath '$log' -Encoding utf8
+    exit 1
+}
+foreach (`$item in `$children) {
+    try {
+        Remove-Item -LiteralPath `$item.FullName -Recurse -Force -ErrorAction Stop
+        `$removed++
+    } catch {
+        `$failed++
+        [void]`$notes.Add(("skip {0}: {1}" -f `$item.Name, `$_.Exception.Message))
+    }
+}
+try { `$remaining = @(Get-ChildItem -LiteralPath `$root -Force -ErrorAction Stop).Count } catch { `$remaining = '' }
+@(
+    "EXISTS=1"
+    "REMOVED=`$removed"
+    "FAILED=`$failed"
+    "REMAINING=`$remaining"
+    "NOTES=`$((`$notes -join ' | '))"
+) -join "`n" | Set-Content -LiteralPath '$log' -Encoding utf8
+"@
+            Write-Host "Elevating to empty $windowsTemp (approve UAC if prompted)..." -ForegroundColor Cyan
+            try {
+                $p = Start-Process -FilePath $pwsh -Verb RunAs -ArgumentList @(
+                    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $elevScript
+                ) -Wait -PassThru
+                if (Test-Path -LiteralPath $log) {
+                    $map = @{}
+                    Get-Content -LiteralPath $log | ForEach-Object {
+                        if ($_ -match '^(.*?)=(.*)$') { $map[$matches[1]] = $matches[2] }
+                    }
+                    $noteText = if ($map['NOTES']) { @($map['NOTES']) } else { @() }
+                    if ($p.ExitCode -ne 0 -and -not $noteText) {
+                        $noteText = @("elevated process exit $($p.ExitCode)")
+                    }
+                    [void]$results.Add([pscustomobject]@{
+                            Path      = $windowsTemp
+                            Exists    = ($map['EXISTS'] -eq '1')
+                            Removed   = [int]($map['REMOVED'])
+                            Failed    = [int]($map['FAILED'])
+                            Remaining = if ($map.ContainsKey('REMAINING') -and $map['REMAINING'] -ne '') { [int]$map['REMAINING'] } else { $null }
+                            Notes     = $noteText + @('cleaned via elevation')
+                        })
+                    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+                }
+                else {
+                    [void]$results.Add([pscustomobject]@{
+                            Path      = $windowsTemp
+                            Exists    = $true
+                            Removed   = 0
+                            Failed    = 1
+                            Remaining = $null
+                            Notes     = @('elevation cancelled or failed (no log)')
+                        })
+                }
+            }
+            catch {
+                [void]$results.Add([pscustomobject]@{
+                        Path      = $windowsTemp
+                        Exists    = $true
+                        Removed   = 0
+                        Failed    = 1
+                        Remaining = $null
+                        Notes     = @("elevation failed: $($_.Exception.Message)")
+                    })
+            }
+            continue
+        }
+
+[void]$results.Add((Clear-TempRootLocal -Root $root))
+    }
+
+    $results | ForEach-Object {
+        $status = if (-not $_.Exists) { 'missing' }
+        elseif ($null -ne $_.Remaining -and $_.Remaining -eq 0) { 'empty' }
+        elseif ($_.Failed -gt 0) { 'partial' }
+        else { 'ok' }
+        [pscustomobject]@{
+            Path      = $_.Path
+            Status    = $status
+            Removed   = $_.Removed
+            Failed    = $_.Failed
+            Remaining = $_.Remaining
+            Notes     = ($_.Notes -join '; ')
+        }
+    } | Format-Table -AutoSize
+
+    $left = @($results | Where-Object { $_.Exists -and $null -ne $_.Remaining -and $_.Remaining -gt 0 })
+    if ($left.Count -gt 0) {
+        Write-Warning "Some items remain (usually locked by running apps). Close apps and re-run clear-temp if needed."
+    }
+    else {
+        Write-Host 'Temp folders emptied (roots preserved).' -ForegroundColor Green
+    }
+}
+
+Set-Alias la DirA
+Set-Alias ll DirA
+Set-Alias l  Get-ChildItem
+Set-Alias ci code-insiders
+Set-Alias which Where.exe
+Set-Alias path ShowPath
+Set-Alias show-path ShowPath
+Set-Alias clear-temp Clear-Temp
+Set-Alias claude-code C:\Users\robb_\.local\bin\claude.exe
+# Prefer stable install path over PATH shims when invoking pwsh from scripts
+function Invoke-Pwsh {
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    $exe = if ($global:PwshExe -and (Test-Path -LiteralPath $global:PwshExe)) {
+        $global:PwshExe
+    } else {
+        'C:\Program Files\PowerShell\7\pwsh.exe'
+    }
+    & $exe @RemainingArguments
+}
+Set-Alias -Name pwsh7 -Value Invoke-Pwsh -Force -Option AllScope -ErrorAction SilentlyContinue
+
+# Oz CLI: `oz <prompt...>` -> warp agent run --prompt "..."
+# Uses the desktop/Oz binary so bare `warp` (Agent CLI TUI) is not shadowed.
+function oz {
+    [CmdletBinding()]
+    param(
+        [Parameter(ValueFromRemainingArguments = $true, Position = 0)]
+        [string[]] $PromptWords
+    )
+    $ozExe = 'C:\Program Files\Warp\warp.exe'
+    if (-not (Test-Path -LiteralPath $ozExe)) {
+        Write-Error "Oz CLI not found at $ozExe"
+        return
+    }
+    if (-not $PromptWords -or $PromptWords.Count -eq 0) {
+        Write-Host 'Usage: oz <prompt...>' -ForegroundColor Yellow
+        Write-Host 'Example: oz summarize this directory' -ForegroundColor DarkGray
+        Write-Host 'For Oz subcommands: & "C:\Program Files\Warp\warp.exe" <command>' -ForegroundColor DarkGray
+        return
+    }
+    $prompt = ($PromptWords -join ' ').Trim()
+    if ([string]::IsNullOrWhiteSpace($prompt)) {
+        Write-Error 'Empty prompt.'
+        return
+    }
+    & $ozExe agent run --prompt $prompt
+}
+#endregion
+
+#region Optional extras (disabled)
+# . (Join-Path $HOME 'OneDrive\Documents\PowerShell\Aliases.ps1')
+# Import-Module Microsoft.WinGet.CommandNotFound -ErrorAction SilentlyContinue
+#endregion
+
+
+
+function zs {
+    <#
+    .SYNOPSIS
+      Change directory to the zSCOUT repo root.
+    #>
+    Set-Location 'S:\GitHub\Bulzi-Org\zSCOUT'
+}
+function zs01-wifi {
+    <#
+    .SYNOPSIS
+      Open/attach a WSL tmux session and SSH to zSCOUT01 over WiFi (192.168.11.1).
+    .PARAMETER Session
+      tmux session name. Defaults to zscout01. Re-run with the same name to resume.
+    .EXAMPLE
+      zs01-wifi
+    .EXAMPLE
+      zs01-wifi field
+    .EXAMPLE
+      zs01-wifi -Session work
+    #>
+    param(
+        [Parameter(Position = 0)]
+        [ValidateNotNullOrEmpty()]
+        [ValidatePattern('^[A-Za-z0-9_.:-]+$')]
+        [string] $Session = 'zscout01'
+    )
+    wsl -e bash -lc "tmux new-session -A -s $($Session) -- ssh zscout01-wifi"
+}
+
+
+function zs-deploy {
+    <#
+    .SYNOPSIS
+      Stop, pull, and restart the zSCOUT stack on a unit via deploy-cm5.sh.
+    .PARAMETER HostName
+      SSH host alias or number (e.g. zscout02, 02, 2). Defaults to zscout02.
+    .PARAMETER DeployDir
+      Remote deploy directory. Defaults to /opt/zscout/hw-test.
+    .EXAMPLE
+      zs-deploy
+    .EXAMPLE
+      zs-deploy 01
+    .EXAMPLE
+      zs-deploy zscout02
+    #>
+    param(
+        [Parameter(Position = 0)]
+        [ValidateNotNullOrEmpty()]
+        [string] $HostName = 'zscout02',
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string] $DeployDir = '/opt/zscout/hw-test'
+    )
+
+    if ($HostName -match '^(?:zscout)?0*([0-9]+)$') {
+        $HostName = 'zscout{0:D2}' -f [int]$Matches[1]
+    }
+
+    $remote = "cd $DeployDir && sudo ./deploy-cm5.sh"
+    Write-Host "Deploying on $HostName ($remote) ..." -ForegroundColor Cyan
+    ssh $HostName $remote
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Deploy failed on $HostName (exit $LASTEXITCODE)"
+        return
+    }
+    Write-Host "Deploy finished on $HostName" -ForegroundColor Green
+}
+
+function zs01-deploy {
+    <#
+    .SYNOPSIS
+      Run deploy-cm5.sh on zscout01.
+    #>
+    zs-deploy zscout01
+}
+
+function zs02-deploy {
+    <#
+    .SYNOPSIS
+      Run deploy-cm5.sh on zscout02.
+    #>
+    zs-deploy zscout02
+}
+
+function zs02-wifi {
+    <#
+    .SYNOPSIS
+      Open/attach a WSL tmux session and SSH to zSCOUT02 over WiFi (192.168.12.1).
+    .PARAMETER Session
+      tmux session name. Defaults to zscout02. Re-run with the same name to resume.
+    .EXAMPLE
+      zs02-wifi
+    #>
+    param(
+        [Parameter(Position = 0)]
+        [ValidateNotNullOrEmpty()]
+        [ValidatePattern('^[A-Za-z0-9_.:-]+$')]
+        [string] $Session = 'zscout02'
+    )
+    wsl -e bash -lc "tmux new-session -A -s $($Session) -- ssh zscout02-wifi"
+}
+
+function zscout-serial {
+    <#
+    .SYNOPSIS
+      Open SimplySerial on the zSCOUT USB-UART (COM5 @ 115200 8N1).
+    .DESCRIPTION
+      Starts Scoop SimplySerial (ss) on COM5 at 115200 baud, 8 data bits,
+      no parity, 1 stop bit. Exit with Ctrl+Q.
+    .PARAMETER Port
+      COM port number. Defaults to 5 (COM5).
+    .PARAMETER Baud
+      Baud rate. Defaults to 115200.
+    .EXAMPLE
+      zscout-serial
+    .EXAMPLE
+      zscout-serial -Port 4
+    #>
+    param(
+        [Parameter()]
+        [ValidateRange(1, 256)]
+        [int] $Port = 5,
+
+        [Parameter()]
+        [ValidateRange(1200, 3000000)]
+        [int] $Baud = 115200
+    )
+
+    $ss = Get-Command ss -ErrorAction SilentlyContinue
+    if (-not $ss) {
+        $candidates = @(
+            (Join-Path $HOME 'scoop\shims\ss.exe'),
+            (Join-Path $HOME 'scoop\apps\simplyserial\current\ss.exe')
+        )
+        foreach ($c in $candidates) {
+            if (Test-Path -LiteralPath $c) {
+                $ss = $c
+                break
+            }
+        }
+    }
+    if (-not $ss) {
+        Write-Error 'SimplySerial (ss) not found. Install with: scoop install extras/simplyserial'
+        return
+    }
+
+    $ssPath = if ($ss -is [string]) { $ss } else { $ss.Source }
+    Write-Host "SimplySerial COM$Port @ $Baud 8N1 (Ctrl+Q to exit)" -ForegroundColor Cyan
+    & $ssPath "-com:$Port" "-baud:$Baud" '-parity:none' '-databits:8' '-stopbits:1' '-exitkey:Q'
+}
+
+function download-zscout {
+    <#
+    .SYNOPSIS
+      Download the latest (or a given) zSCOUT-image-CM5 release into C:\RaspberryPi and reassemble the multi-part zip.
+    .PARAMETER Tag
+      Release tag (e.g. v20260916-b589e59). Default: latest.
+    .PARAMETER OutDir
+      Destination directory. Default: C:\RaspberryPi
+    .PARAMETER SkipAssemble
+      Only download assets; do not join .part.* into a single zip.
+    .EXAMPLE
+      download-zscout
+    .EXAMPLE
+      download-zscout v20260916-b589e59
+    .EXAMPLE
+      download-zscout -OutDir D:\Images
+    #>
+    param(
+        [Parameter(Position = 0)]
+        [string] $Tag = '',
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string] $OutDir = 'C:\RaspberryPi',
+
+        [Parameter()]
+        [switch] $SkipAssemble
+    )
+
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        Write-Error 'gh CLI not found on PATH. Install GitHub CLI and auth with: gh auth login'
+        return
+    }
+
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+    if ([string]::IsNullOrWhiteSpace($Tag)) {
+        $Tag = gh release view --repo Bulzi-Org/zSCOUT-image-CM5 --json tagName -q .tagName
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Tag)) {
+            Write-Error 'Could not resolve latest release tag for Bulzi-Org/zSCOUT-image-CM5'
+            return
+        }
+    }
+
+    Write-Host "Downloading Bulzi-Org/zSCOUT-image-CM5 $Tag -> $OutDir ..." -ForegroundColor Cyan
+    gh release download $Tag --repo Bulzi-Org/zSCOUT-image-CM5 --dir $OutDir --clobber
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "gh release download failed (exit $LASTEXITCODE)"
+        return
+    }
+
+    if ($SkipAssemble) {
+        Write-Host "Download finished (SkipAssemble). Files in $OutDir" -ForegroundColor Green
+        Get-ChildItem $OutDir -Filter '*zSCOUT-CM5*' | Sort-Object Name | Format-Table Name, Length -AutoSize
+        return
+    }
+
+    # Only assemble parts for THIS release. Never glob all image_*.part.* in the
+    # folder — leftover parts from older tags would be concatenated into a corrupt zip.
+    # Prefer stem from downloaded part files that match the release tag hash/date,
+    # else from SHA256SUMS zip line, else newest single stem with a complete part set.
+    $tagStem = $null
+    if ($Tag -match 'v?(\d{8})-([0-9a-fA-F]+)') {
+        $tagStem = "$($Matches[1])-$($Matches[2])"
+    }
+
+    $allParts = @(Get-ChildItem -Path $OutDir -Filter 'image_*-zSCOUT-CM5-lite.zip.part.*' -File -ErrorAction SilentlyContinue)
+    $stem = $null
+    if ($tagStem) {
+        $tagged = @($allParts | Where-Object { $_.Name -like "image_$tagStem-zSCOUT-CM5-lite.zip.part.*" })
+        if ($tagged.Count -gt 0) {
+            $stem = "image_$tagStem-zSCOUT-CM5-lite.zip"
+        }
+    }
+    if (-not $stem) {
+        $sumsProbe = Join-Path $OutDir 'SHA256SUMS'
+        if (Test-Path $sumsProbe) {
+            $zipLine = Get-Content $sumsProbe | Where-Object { $_ -match 'image_\S+-zSCOUT-CM5-lite\.zip(\s|$)' -and $_ -notmatch '\.part\.' } | Select-Object -First 1
+            if ($zipLine -match '(image_\S+-zSCOUT-CM5-lite\.zip)') {
+                $stem = $Matches[1]
+            }
+        }
+    }
+    if (-not $stem -and $allParts.Count -gt 0) {
+        # Group by stem; pick the stem with the highest part count / newest mtime
+        $groups = $allParts | ForEach-Object {
+            [pscustomobject]@{
+                Part = $_
+                Stem = ($_.Name -replace '\.part\.\d+$', '')
+            }
+        } | Group-Object Stem
+        $stem = ($groups | Sort-Object @{e = { $_.Count }; desc = $true }, @{e = { ($_.Group | Measure-Object LastWriteTime -Maximum).Maximum }; desc = $true } | Select-Object -First 1).Name
+        Write-Host "Warning: could not bind parts to tag '$Tag'; using stem '$stem'" -ForegroundColor Yellow
+    }
+
+    $parts = @()
+    if ($stem) {
+        $parts = @($allParts |
+            Where-Object { $_.Name -like "$stem.part.*" } |
+            Sort-Object { if ($_.Name -match '\.part\.(\d+)$') { [int]$Matches[1] } else { 0 } })
+    }
+
+    if ($parts.Count -eq 0) {
+        $zip = Get-ChildItem -Path $OutDir -Filter 'image_*-zSCOUT-CM5-lite.zip' -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notmatch '\.part\.' } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+        if ($zip) {
+            Write-Host "Download finished: $($zip.FullName)" -ForegroundColor Green
+        } else {
+            Write-Host "Download finished. No zip parts found to assemble in $OutDir" -ForegroundColor Yellow
+            Get-ChildItem $OutDir | Sort-Object Name | Format-Table Name, Length -AutoSize
+        }
+        return
+    }
+
+    $outZipName = $stem
+    $outZip = Join-Path $OutDir $outZipName
+
+    Write-Host "Assembling $($parts.Count) part(s) for $outZipName only (ignoring other release leftovers)..." -ForegroundColor Cyan
+    $dest = [System.IO.File]::Create($outZip)
+    try {
+        foreach ($p in $parts) {
+            Write-Host "  + $($p.Name) ($([math]::Round($p.Length / 1MB, 1)) MiB)" -ForegroundColor DarkGray
+            $src = [System.IO.File]::OpenRead($p.FullName)
+            try {
+                $src.CopyTo($dest)
+            } finally {
+                $src.Dispose()
+            }
+        }
+    } finally {
+        $dest.Dispose()
+    }
+
+    $sums = Join-Path $OutDir 'SHA256SUMS'
+    if (Test-Path $sums) {
+        Write-Host 'Verifying SHA256 (zip line in SHA256SUMS)...' -ForegroundColor Cyan
+        $line = Get-Content $sums | Where-Object { $_ -match [regex]::Escape($outZipName) -and $_ -notmatch '\.part\.' } | Select-Object -First 1
+        if ($line -match '^([A-Fa-f0-9]{64})\s+(\S+)') {
+            $expect = $Matches[1].ToLowerInvariant()
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $outZip).Hash.ToLowerInvariant()
+            if ($hash -eq $expect) {
+                Write-Host "SHA256 OK: $outZipName" -ForegroundColor Green
+            } else {
+                Write-Error "SHA256 MISMATCH for $outZipName`n  expected $expect`n  got      $hash`n  (delete mixed leftover .part.* files in $OutDir and re-run)"
+                return
+            }
+        } else {
+            Write-Host 'No matching SHA256SUMS line for assembled zip; skipped verify.' -ForegroundColor Yellow
+        }
+    }
+
+    Write-Host "Done: $outZip" -ForegroundColor Green
+    Write-Host "Next: expand the zip, then flash the .img (Raspberry Pi Imager / Win32DiskImager)." -ForegroundColor DarkGray
+}

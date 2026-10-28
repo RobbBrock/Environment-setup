@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Install Environment-setup profiles and bin scripts for Ubuntu / WSL Ubuntu.
+set -euo pipefail
+
+OS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${OS_ROOT}/.." && pwd)"
+FORCE="${FORCE:-0}"
+
+echo "Environment-setup Ubuntu install"
+echo "  os root: ${OS_ROOT}"
+
+mkdir -p "${HOME}/.local/bin" "${HOME}/.config/environment-setup"
+
+backup_if_exists() {
+  local dst="$1"
+  if [[ -e "${dst}" && "${FORCE}" != "1" ]]; then
+    local bak="${dst}.bak-$(date +%Y%m%d%H%M%S)"
+    cp -a "${dst}" "${bak}"
+    echo "  backup ${dst} -> ${bak}"
+  fi
+}
+
+install_dot() {
+  local src_name="$1"
+  local dst_name="$2"
+  local src="${OS_ROOT}/profile/${src_name}"
+  local dst="${HOME}/${dst_name}"
+  [[ -f "${src}" ]] || return 0
+  backup_if_exists "${dst}"
+  cp -a "${src}" "${dst}"
+  echo "  profile ${dst_name}"
+}
+
+install_dot bashrc .bashrc
+install_dot bash_profile .bash_profile
+install_dot profile .profile
+# gitconfig is optional / machine-specific — install as example only
+if [[ -f "${OS_ROOT}/profile/gitconfig" ]]; then
+  cp -a "${OS_ROOT}/profile/gitconfig" "${HOME}/.config/environment-setup/gitconfig.example"
+  echo "  wrote ~/.config/environment-setup/gitconfig.example (not overwriting ~/.gitconfig)"
+fi
+
+# bin scripts
+shopt -s nullglob
+for f in "${OS_ROOT}/bin"/*; do
+  base="$(basename "${f}")"
+  case "${base}" in
+    SYMLINKS.txt|FILES.txt|*.bak) continue ;;
+  esac
+  cp -a "${f}" "${HOME}/.local/bin/${base}"
+  chmod +x "${HOME}/.local/bin/${base}" || true
+  echo "  bin ${base}"
+done
+shopt -u nullglob
+
+# secrets example
+if [[ -f "${REPO_ROOT}/shared/secrets.env.example" ]]; then
+  cp -a "${REPO_ROOT}/shared/secrets.env.example" \
+    "${HOME}/.config/environment-setup/secrets.env.example"
+fi
+
+# Ensure ~/.local/bin on PATH in this session
+case ":${PATH}:" in
+  *":${HOME}/.local/bin:"*) ;;
+  *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+esac
+
+echo
+echo "Done. Run: source ~/.bashrc"
+echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
+echo "Third-party tools: uv, oh-my-posh, gh, node/npm — install separately as needed."

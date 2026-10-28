@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.bak-*
+.secrets
+secrets.env
+**/.config/environment-setup/secrets.env
+**/oh-my-posh.init.ps1
+_wsl_stage/
+*.exe
+!windows/bin/*.cmd
+.vscode/
+.idea/
