@@ -1,62 +1,42 @@
-#!/bin/bash
-
-echo_section() {
-    echo ""
-    echo "=========================================="
-    echo " $1"
-    echo "=========================================="
-}
-
-# Ensure user-local bin is on PATH for this script (and future shells already set this in bashrc)
+#!/usr/bin/env bash
+# Raspberry Pi OS package updater
+set -u
 export PATH="$HOME/.local/bin:$PATH"
-VSCODE_CLI_DIR="$HOME/.local/vscode-cli"
-mkdir -p "$VSCODE_CLI_DIR" "$HOME/.local/bin"
+mkdir -p "$HOME/.local/bin" "${VSCODE_CLI_DIR:-$HOME/.local/vscode-cli}"
+VSCODE_CLI_DIR="${VSCODE_CLI_DIR:-$HOME/.local/vscode-cli}"
+RESULTS=(); record() { RESULTS+=("$1|$2"); }
+echo_section() { echo ""; echo "=========================================="; echo " $1"; echo "=========================================="; }
+need() { command -v "$1" >/dev/null 2>&1; }
 
-# APT
-echo_section "Updating APT packages"
-sudo apt-get update
-sudo apt-get upgrade -y
-sudo apt-get autoremove -y
-
-# Snap
-echo_section "Updating Snap packages"
-sudo snap refresh
-
-# npm
-echo_section "Updating global npm packages"
-sudo npm update -g --fund=false
-
-# VS Code CLI (stable)
-echo_section "Updating VS Code CLI (stable)"
-curl -Lk 'https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64' \
-  --output "$VSCODE_CLI_DIR/vscode_cli.tar.gz" && \
-  tar -xf "$VSCODE_CLI_DIR/vscode_cli.tar.gz" -C "$VSCODE_CLI_DIR/" && \
-  ln -sfn "$VSCODE_CLI_DIR/code" "$HOME/.local/bin/code" && \
-  "$HOME/.local/bin/code" --version
-
-# VS Code CLI (insiders)
-echo_section "Updating VS Code CLI (insiders)"
-curl -Lk 'https://code.visualstudio.com/sha/download?build=insider&os=cli-alpine-x64' \
-  --output "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" && \
-  tar -xf "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" -C "$VSCODE_CLI_DIR/" && \
-  ln -sfn "$VSCODE_CLI_DIR/code-insiders" "$HOME/.local/bin/code-insiders" && \
-  "$HOME/.local/bin/code-insiders" --version
-
-# GitHub Copilot CLI
-echo_section "Updating GitHub Copilot CLI"
-if command -v copilot &> /dev/null; then
-    copilot update
-else
-    echo "GitHub Copilot CLI not found. Skipping..."
+if need apt-get; then
+  echo_section "Updating APT packages"
+  if sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y && sudo apt-get autoremove -y; then record APT OK; else record APT FAILED; fi
 fi
-
-# Grok Build CLI
-echo_section "Updating Grok Build CLI"
-if command -v grok &> /dev/null; then
-    grok update
-else
-    echo "Grok Build CLI not found. Skipping..."
+if need snap; then echo_section "Snap"; sudo snap refresh && record Snap OK || record Snap FAILED; else echo "snap not found; skipping"; fi
+if need npm; then
+  echo_section "npm (user prefix)"
+  mkdir -p "$HOME/.npm-global"; npm config set prefix "$HOME/.npm-global" >/dev/null 2>&1 || true
+  export PATH="$HOME/.npm-global/bin:$PATH"
+  npm install -g npm@latest --fund=false && npm update -g --fund=false && record npm OK || record npm FAILED
 fi
-
-echo ""
-echo "All packages updated successfully!"
+if [ "${UPDATE_VSCODE_CLI:-0}" = "1" ]; then
+  case "$(uname -m)" in aarch64|arm64) os_slug=cli-alpine-arm64 ;; x86_64|amd64) os_slug=cli-alpine-x64 ;; *) os_slug= ;; esac
+  if [ -n "$os_slug" ]; then
+    echo_section "VS Code CLI (opt-in)"
+    tar="$VSCODE_CLI_DIR/vscode_cli.tar.gz"
+    curl -fsSL "https://code.visualstudio.com/sha/download?build=stable&os=${os_slug}" -o "$tar" \
+      && tar -xf "$tar" -C "$VSCODE_CLI_DIR/" && ln -sfn "$VSCODE_CLI_DIR/code" "$HOME/.local/bin/code" \
+      && record "VS Code CLI" OK || record "VS Code CLI" FAILED
+  fi
+else echo "VS Code CLI skipped (UPDATE_VSCODE_CLI=1 to enable)"; fi
+need copilot && { echo_section "Copilot"; copilot update && record Copilot OK || record Copilot FAILED; }
+need grok && { echo_section "Grok"; grok update && record Grok OK || record Grok FAILED; }
+if need rpi-eeprom-update; then echo_section "Pi EEPROM (status)"; sudo rpi-eeprom-update || true; record "rpi-eeprom-status" OK; fi
+if [ -f "${ENV_SETUP_ROOT:-}/shared/update/uv.sh" ]; then . "${ENV_SETUP_ROOT}/shared/update/uv.sh" || true; fi
+echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
+fail=0
+for row in "${RESULTS[@]:-}"; do
+  k="${row%%|*}"; v="${row#*|}"
+  if [ "$v" = OK ]; then echo "  OK $k"; else echo "  FAIL $k"; fail=1; fi
+done
+exit "$fail"

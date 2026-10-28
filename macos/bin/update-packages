@@ -1,62 +1,52 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# macOS package updater — Homebrew first
+set -u
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+mkdir -p "$HOME/.local/bin"
+RESULTS=(); record() { RESULTS+=("$1|$2"); }
+echo_section() { echo ""; echo "=========================================="; echo " $1"; echo "=========================================="; }
+need() { command -v "$1" >/dev/null 2>&1; }
 
-echo_section() {
-    echo ""
-    echo "=========================================="
-    echo " $1"
-    echo "=========================================="
+if need brew; then
+  echo_section "Homebrew"
+  if brew update && brew upgrade && brew cleanup -s; then record Homebrew OK; else record Homebrew FAILED; fi
+else echo "brew not found"; record Homebrew MISSING; fi
+
+if need npm; then
+  echo_section "npm (global)"
+  mkdir -p "$HOME/.npm-global"
+  npm config set prefix "$HOME/.npm-global" >/dev/null 2>&1 || true
+  export PATH="$HOME/.npm-global/bin:$PATH"
+  if npm install -g npm@latest --fund=false && npm update -g --fund=false; then record npm OK; else record npm FAILED; fi
+fi
+
+vscode_cli_os() { case "$(uname -m)" in x86_64) echo "cli-darwin-x64" ;; arm64) echo "cli-darwin-arm64" ;; *) echo "" ;; esac; }
+install_vscode_cli() {
+  local build="$1" name="$2" link="$3" os_slug dir tar bin
+  os_slug="$(vscode_cli_os)"; [ -n "$os_slug" ] || return 1
+  dir="$HOME/.local/vscode-cli"; mkdir -p "$dir/$name"
+  tar="$dir/${name}.bin"
+  echo_section "VS Code CLI ($name)"
+  if curl -fsSL "https://code.visualstudio.com/sha/download?build=${build}&os=${os_slug}" -o "$tar"; then
+    tar -xf "$tar" -C "$dir/$name" 2>/dev/null || unzip -o "$tar" -d "$dir/$name" >/dev/null 2>&1 || true
+    bin="$(find "$dir/$name" -type f \( -name code -o -name code-insiders \) 2>/dev/null | head -1)"
+    if [ -n "$bin" ]; then chmod +x "$bin"; ln -sfn "$bin" "$HOME/.local/bin/$link"; "$HOME/.local/bin/$link" --version || true; return 0; fi
+  fi
+  need "$link" && return 0
+  return 1
 }
+install_vscode_cli stable vscode_cli code && record "VS Code CLI" OK || record "VS Code CLI" SKIPPED_OR_FAILED
+install_vscode_cli insider vscode_cli_insiders code-insiders && record "VS Code Insiders CLI" OK || record "VS Code Insiders CLI" SKIPPED_OR_FAILED
 
-# Ensure user-local bin is on PATH for this script (and future shells already set this in bashrc)
-export PATH="$HOME/.local/bin:$PATH"
-VSCODE_CLI_DIR="$HOME/.local/vscode-cli"
-mkdir -p "$VSCODE_CLI_DIR" "$HOME/.local/bin"
+need copilot && { echo_section "Copilot"; copilot update && record Copilot OK || record Copilot FAILED; }
+need grok && { echo_section "Grok"; grok update && record Grok OK || record Grok FAILED; }
 
-# APT
-echo_section "Updating APT packages"
-sudo apt-get update
-sudo apt-get upgrade -y
-sudo apt-get autoremove -y
+if [ -f "${ENV_SETUP_ROOT:-}/shared/update/uv.sh" ]; then . "${ENV_SETUP_ROOT}/shared/update/uv.sh" || true; fi
 
-# Snap
-echo_section "Updating Snap packages"
-sudo snap refresh
-
-# npm
-echo_section "Updating global npm packages"
-sudo npm update -g --fund=false
-
-# VS Code CLI (stable)
-echo_section "Updating VS Code CLI (stable)"
-curl -Lk 'https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64' \
-  --output "$VSCODE_CLI_DIR/vscode_cli.tar.gz" && \
-  tar -xf "$VSCODE_CLI_DIR/vscode_cli.tar.gz" -C "$VSCODE_CLI_DIR/" && \
-  ln -sfn "$VSCODE_CLI_DIR/code" "$HOME/.local/bin/code" && \
-  "$HOME/.local/bin/code" --version
-
-# VS Code CLI (insiders)
-echo_section "Updating VS Code CLI (insiders)"
-curl -Lk 'https://code.visualstudio.com/sha/download?build=insider&os=cli-alpine-x64' \
-  --output "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" && \
-  tar -xf "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" -C "$VSCODE_CLI_DIR/" && \
-  ln -sfn "$VSCODE_CLI_DIR/code-insiders" "$HOME/.local/bin/code-insiders" && \
-  "$HOME/.local/bin/code-insiders" --version
-
-# GitHub Copilot CLI
-echo_section "Updating GitHub Copilot CLI"
-if command -v copilot &> /dev/null; then
-    copilot update
-else
-    echo "GitHub Copilot CLI not found. Skipping..."
-fi
-
-# Grok Build CLI
-echo_section "Updating Grok Build CLI"
-if command -v grok &> /dev/null; then
-    grok update
-else
-    echo "Grok Build CLI not found. Skipping..."
-fi
-
-echo ""
-echo "All packages updated successfully!"
+echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
+fail=0
+for row in "${RESULTS[@]:-}"; do
+  k="${row%%|*}"; v="${row#*|}"
+  case "$v" in OK) echo "  OK $k" ;; MISSING|SKIPPED_OR_FAILED) echo "  . $k ($v)" ;; *) echo "  FAIL $k"; fail=1 ;; esac
+done
+exit "$fail"

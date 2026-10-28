@@ -66,6 +66,20 @@ case ":${PATH}:" in
 esac
 
 echo
+
+# Host overlays
+OVERLAY_DST="$HOME/.config/environment-setup/overlays"
+mkdir -p "$OVERLAY_DST"
+if grep -qi microsoft /proc/version 2>/dev/null || [ -n "${WSL_DISTRO_NAME:-}" ]; then
+  if [ -f "${OS_ROOT}/profile/overlays/wsl.sh" ]; then
+    cp -a "${OS_ROOT}/profile/overlays/wsl.sh" "$OVERLAY_DST/wsl.sh"
+    echo "  overlay wsl.sh"
+  fi
+fi
+# Remember repo root for update-packages shared modules
+echo "export ENV_SETUP_ROOT=\"${REPO_ROOT}\"" > "$HOME/.config/environment-setup/env.sh"
+echo "  wrote env.sh (ENV_SETUP_ROOT)"
+
 echo "Done. Run: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
 echo "Third-party tools: uv, oh-my-posh, gh, node/npm — install separately as needed."

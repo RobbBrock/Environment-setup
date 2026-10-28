@@ -1,62 +1,62 @@
-#!/bin/bash
-
-echo_section() {
-    echo ""
-    echo "=========================================="
-    echo " $1"
-    echo "=========================================="
-}
-
-# Ensure user-local bin is on PATH for this script (and future shells already set this in bashrc)
+#!/usr/bin/env bash
+# Ubuntu / WSL package updater
+set -u
 export PATH="$HOME/.local/bin:$PATH"
-VSCODE_CLI_DIR="$HOME/.local/vscode-cli"
+VSCODE_CLI_DIR="${VSCODE_CLI_DIR:-$HOME/.local/vscode-cli}"
 mkdir -p "$VSCODE_CLI_DIR" "$HOME/.local/bin"
+RESULTS=()
+record() { RESULTS+=("$1|$2"); }
+echo_section() { echo ""; echo "=========================================="; echo " $1"; echo "=========================================="; }
+need() { command -v "$1" >/dev/null 2>&1; }
 
-# APT
-echo_section "Updating APT packages"
-sudo apt-get update
-sudo apt-get upgrade -y
-sudo apt-get autoremove -y
+if need apt-get; then
+  echo_section "Updating APT packages"
+  if sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && sudo apt-get autoremove -y; then record APT OK; else record APT FAILED; fi
+else echo "apt-get not found; skipping APT"; fi
 
-# Snap
-echo_section "Updating Snap packages"
-sudo snap refresh
+if need snap; then
+  echo_section "Updating Snap packages"
+  if sudo snap refresh; then record Snap OK; else record Snap FAILED; fi
+else echo "snap not found; skipping"; fi
 
-# npm
-echo_section "Updating global npm packages"
-sudo npm update -g --fund=false
+if need npm; then
+  echo_section "Updating global npm packages"
+  mkdir -p "$HOME/.npm-global"
+  npm config set prefix "$HOME/.npm-global" >/dev/null 2>&1 || true
+  export PATH="$HOME/.npm-global/bin:$PATH"
+  if npm install -g npm@latest --fund=false && npm update -g --fund=false; then record npm OK; else record npm FAILED; fi
+else echo "npm not found; skipping"; fi
 
-# VS Code CLI (stable)
-echo_section "Updating VS Code CLI (stable)"
-curl -Lk 'https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64' \
-  --output "$VSCODE_CLI_DIR/vscode_cli.tar.gz" && \
-  tar -xf "$VSCODE_CLI_DIR/vscode_cli.tar.gz" -C "$VSCODE_CLI_DIR/" && \
-  ln -sfn "$VSCODE_CLI_DIR/code" "$HOME/.local/bin/code" && \
-  "$HOME/.local/bin/code" --version
+vscode_cli_os() {
+  case "$(uname -m)" in x86_64|amd64) echo "cli-alpine-x64" ;; aarch64|arm64) echo "cli-alpine-arm64" ;; *) echo "" ;; esac
+}
+install_vscode_cli() {
+  local build="$1" name="$2" link="$3" os_slug tar
+  os_slug="$(vscode_cli_os)"; [ -n "$os_slug" ] || return 1
+  tar="$VSCODE_CLI_DIR/${name}.tar.gz"
+  echo_section "Updating VS Code CLI ($name)"
+  curl -fsSL "https://code.visualstudio.com/sha/download?build=${build}&os=${os_slug}" -o "$tar" \
+    && tar -xf "$tar" -C "$VSCODE_CLI_DIR/" \
+    && ln -sfn "$VSCODE_CLI_DIR/$link" "$HOME/.local/bin/$link" \
+    && "$HOME/.local/bin/$link" --version
+}
+if install_vscode_cli stable vscode_cli code; then record "VS Code CLI" OK; else record "VS Code CLI" FAILED; fi
+if install_vscode_cli insider vscode_cli_insiders code-insiders; then record "VS Code Insiders CLI" OK; else record "VS Code Insiders CLI" FAILED; fi
 
-# VS Code CLI (insiders)
-echo_section "Updating VS Code CLI (insiders)"
-curl -Lk 'https://code.visualstudio.com/sha/download?build=insider&os=cli-alpine-x64' \
-  --output "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" && \
-  tar -xf "$VSCODE_CLI_DIR/vscode_cli_insiders.tar.gz" -C "$VSCODE_CLI_DIR/" && \
-  ln -sfn "$VSCODE_CLI_DIR/code-insiders" "$HOME/.local/bin/code-insiders" && \
-  "$HOME/.local/bin/code-insiders" --version
+if need copilot; then echo_section "Updating GitHub Copilot CLI"; if copilot update; then record Copilot OK; else record Copilot FAILED; fi; else echo "copilot not found; skipping"; fi
+if need grok; then echo_section "Updating Grok Build CLI"; if grok update; then record Grok OK; else record Grok FAILED; fi; else echo "grok not found; skipping"; fi
 
-# GitHub Copilot CLI
-echo_section "Updating GitHub Copilot CLI"
-if command -v copilot &> /dev/null; then
-    copilot update
-else
-    echo "GitHub Copilot CLI not found. Skipping..."
+# Optional modules if present (filled in Phase 2 via shared)
+if [ -f "${ENV_SETUP_ROOT:-}/shared/update/uv.sh" ]; then
+  # shellcheck disable=SC1091
+  . "${ENV_SETUP_ROOT}/shared/update/uv.sh" || true
 fi
 
-# Grok Build CLI
-echo_section "Updating Grok Build CLI"
-if command -v grok &> /dev/null; then
-    grok update
-else
-    echo "Grok Build CLI not found. Skipping..."
-fi
-
-echo ""
-echo "All packages updated successfully!"
+echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
+fail=0
+for row in "${RESULTS[@]:-}"; do
+  k="${row%%|*}"; v="${row#*|}"
+  if [ "$v" = OK ]; then echo "  OK $k"; else echo "  FAIL $k"; fail=1; fi
+done
+[ "${#RESULTS[@]}" -eq 0 ] && echo "  (no managers ran)"
+exit "$fail"
