@@ -85,6 +85,9 @@ See `windows/TOOLS.md` and each OS `README.md`.
 - [Application Control / Smart App Control fixes](docs/application-control-and-tooling.md)
 - [Windows baseline](docs/windows-baseline.md)
 - [WSL/Ubuntu baseline](docs/wsl-baseline.md)
+- [macOS baseline](docs/macos-baseline.md)
+- [Raspberry Pi OS baseline](docs/raspberry-pi-os-baseline.md)
+- [Parity matrix](docs/parity-matrix.md)
 
 ## Canonical clone location (this PC)
 
