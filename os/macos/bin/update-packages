@@ -3,6 +3,62 @@
 # Formulae that require source builds are listed; upgrade them with:
 #   update-packages-brew-source --quick | --all | --large
 set -u
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'EOF'
+Usage: update-packages [--help]
+
+macOS multi-manager updater. Homebrew section upgrades downloadable
+bottles and casks only (no local compile on Intel when bottles are missing).
+
+Options:
+  -h, --help   Show this help and exit
+
+What this command does
+  1. brew update
+  2. Classify outdated Homebrew packages (bottle vs source-quick vs source-large vs cask)
+  3. Upgrade pourable bottles only (--force-bottle, no source fallback)
+  4. Upgrade outdated casks (binary downloads)
+  5. Print deferred source-build lists (not compiled here)
+  6. Update npm globals, VS Code CLIs, Copilot, Grok when present
+  7. Run shared modules (uv/pipx/gem/cargo) when ENV_SETUP_ROOT is set
+
+Related Homebrew commands
+  brew-classify-outdated                 Full report: bottles, casks, source-quick, source-large
+  brew-classify-outdated --print-bottles  Names of outdated pourable bottles
+  brew-classify-outdated --print-casks    Names of outdated casks
+  brew-classify-outdated --print-source   All deferred source builds (quick + large)
+  brew-classify-outdated --print-source-quick
+  brew-classify-outdated --print-source-large
+  brew-classify-outdated --json
+
+  update-packages-brew-source --quick   Compile small/quick deferred formulae (default)
+  update-packages-brew-source --large   Compile large/long deferred formulae only
+  update-packages-brew-source --all     Compile all deferred source formulae
+  update-packages-brew-source --dry-run --all
+  update-packages-brew-source nmap gh   Compile only named formulae
+
+  cat ~/.cache/environment-setup/brew-source-required.txt
+      Snapshot written by the last update-packages run
+
+Native brew listing / uninstall
+  brew outdated                  Outdated formulae + casks
+  brew outdated --formula
+  brew outdated --cask
+  brew outdated --verbose
+  brew uninstall FORMULA
+  brew uninstall --cask CASK
+  brew uses --installed FORMULA  Dependents before uninstall
+  brew autoremove && brew cleanup -s
+
+Docs
+  os/macos/TOOLS.md
+  docs/macos-baseline.md
+  docs/macos-brew-management.md
+EOF
+  exit 0
+fi
+
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 mkdir -p "$HOME/.local/bin" "$HOME/.cache/environment-setup"
 RESULTS=()

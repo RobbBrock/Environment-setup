@@ -11,6 +11,7 @@
 ## Homebrew update commands (after setup)
 
 ```bash
+update-packages --help                 # document all options + related commands
 update-packages                      # bottles + casks only; list source builds
 brew-classify-outdated               # full bottle / cask / source-quick / source-large report
 update-packages-brew-source --quick  # compile small/quick formulae only
@@ -59,3 +60,5 @@ brew outdated --formula
 brew uninstall pkg1 pkg2
 brew autoremove && brew cleanup -s
 ```
+
+See also: [docs/macos-brew-management.md](../../docs/macos-brew-management.md).

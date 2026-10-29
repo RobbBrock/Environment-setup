@@ -30,3 +30,5 @@ Bounded live run on 2026-10-29 returned **exit 0**, with pip, cargo, and gem rep
 ### SSH note (this lab)
 
 `Robbs-MacBook-Pro-5.local` mDNS is flaky from Windows; use `macbook` host config or `192.168.7.11` with `~/.ssh/id_ed25519`.
+
+Full command reference: [macos-brew-management.md](macos-brew-management.md). On the Mac run `update-packages --help` for the in-CLI guide.

@@ -76,7 +76,19 @@ Summary legend: **OK** = success, **`.` SKIP\*** = intentional skip (not a failu
 
 See [update-packages false-failure resolution](docs/update-packages-resolution.md).
 
-On **macOS**, `update-packages` upgrades Homebrew **bottles and casks only**. Formulae that need local compile are listed; run `update-packages-brew-source --quick` or `--all` (see `os/macos/TOOLS.md`).
+### macOS Homebrew helpers
+
+```bash
+update-packages --help                 # full help: options + related commands
+update-packages                        # bottles + casks only; lists deferred compiles
+brew-classify-outdated                 # bottles / casks / source-quick / source-large
+update-packages-brew-source --quick    # compile small/quick deferred formulae
+update-packages-brew-source --all      # compile all deferred formulae
+update-packages-brew-source nmap gh    # compile specific formulae only
+brew outdated                          # list outdated formulae + casks
+```
+
+Details: [macOS Homebrew management](docs/macos-brew-management.md), [os/macos/TOOLS.md](os/macos/TOOLS.md).
 
 ## What gets installed
 
