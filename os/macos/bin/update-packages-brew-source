@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Upgrade Homebrew formulae that require local compilation.
-#   --quick   only small/quick source builds (default)
+#   --quick   only small/quick source builds (default when no names given)
 #   --all     quick + large/long compiles (llvm, python, node, ...)
 #   --large   only large/long compiles
 #   --dry-run list only
+#   name...   build only the named formulae (skips classify filters)
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 
-MODE="quick"
+MODE=""
 DRY=0
+EXPLICIT=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --quick|-q) MODE=quick; shift ;;
@@ -17,28 +19,52 @@ while [ $# -gt 0 ]; do
     --dry-run|-n) DRY=1; shift ;;
     -h|--help)
       cat <<'EOF'
-Usage: update-packages-brew-source [--quick|--all|--large] [--dry-run]
+Usage: update-packages-brew-source [options] [formula ...]
 
-  --quick   small/quick source builds only (default)
+Options:
+  --quick   small/quick source builds only (default if no formula names)
   --all     quick + large/long source builds
   --large   large/long source builds only
-  --dry-run classify and list packages, do not upgrade
+  --dry-run list packages only; do not upgrade
 
-update-packages upgrades bottles and casks only, and prints the deferred
-source-build lists. Use this command when you are ready to compile.
+Arguments:
+  formula...  build only these formulae from source (ignores --quick/--large/--all
+              selection; still useful with --dry-run)
+
+Examples:
+  update-packages-brew-source --quick
+  update-packages-brew-source --all --dry-run
+  update-packages-brew-source nmap gh
+  update-packages-brew-source --dry-run node python@3.14
+
+See also:
+  brew-classify-outdated          # full bottle/cask/source report
+  cat ~/.cache/environment-setup/brew-source-required.txt
 EOF
       exit 0
       ;;
-    *) echo "Unknown option: $1" >&2; exit 2 ;;
+    --*)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+    *)
+      EXPLICIT+=("$1")
+      shift
+      ;;
   esac
 done
 
+# Default mode only when no explicit package names
+if [ -z "$MODE" ]; then
+  if [ "${#EXPLICIT[@]}" -gt 0 ]; then
+    MODE=explicit
+  else
+    MODE=quick
+  fi
+fi
+
 if ! command -v brew >/dev/null 2>&1; then
   echo "brew not found" >&2
-  exit 1
-fi
-if ! command -v brew-classify-outdated >/dev/null 2>&1; then
-  echo "brew-classify-outdated not on PATH; run os/macos/setup.sh first" >&2
   exit 1
 fi
 
@@ -47,20 +73,28 @@ echo " Homebrew source builds ($MODE)"
 echo "=========================================="
 brew update || true
 
-# Prefer portable list loading (macOS bash 3.2 has no mapfile)
-LIST_FILE="$(mktemp)"
-case "$MODE" in
-  quick) brew-classify-outdated --print-source-quick >"$LIST_FILE" ;;
-  large) brew-classify-outdated --print-source-large >"$LIST_FILE" ;;
-  all)   brew-classify-outdated --print-source >"$LIST_FILE" ;;
-esac
-
 PKGS=()
-while IFS= read -r line || [ -n "$line" ]; do
-  [ -z "$line" ] && continue
-  PKGS+=("$line")
-done <"$LIST_FILE"
-rm -f "$LIST_FILE"
+if [ "${#EXPLICIT[@]}" -gt 0 ]; then
+  # Named packages win; optional mode flags are ignored for membership
+  PKGS=("${EXPLICIT[@]}")
+else
+  if ! command -v brew-classify-outdated >/dev/null 2>&1; then
+    echo "brew-classify-outdated not on PATH; run os/macos/setup.sh first" >&2
+    exit 1
+  fi
+  LIST_FILE="$(mktemp)"
+  case "$MODE" in
+    quick) brew-classify-outdated --print-source-quick >"$LIST_FILE" ;;
+    large) brew-classify-outdated --print-source-large >"$LIST_FILE" ;;
+    all)   brew-classify-outdated --print-source >"$LIST_FILE" ;;
+    *) echo "Internal error: bad mode $MODE" >&2; exit 2 ;;
+  esac
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -z "$line" ] && continue
+    PKGS+=("$line")
+  done <"$LIST_FILE"
+  rm -f "$LIST_FILE"
+fi
 
 if [ "${#PKGS[@]}" -eq 0 ]; then
   echo "No source-build packages in this category."

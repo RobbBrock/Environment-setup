@@ -12,11 +12,50 @@
 
 ```bash
 update-packages                      # bottles + casks only; list source builds
-brew-classify-outdated               # show bottle vs source-quick vs source-large
+brew-classify-outdated               # full bottle / cask / source-quick / source-large report
 update-packages-brew-source --quick  # compile small/quick formulae only
 update-packages-brew-source --large  # compile large/long formulae only
 update-packages-brew-source --all    # compile everything deferred
 update-packages-brew-source --dry-run --all
+update-packages-brew-source nmap gh  # compile only named formulae
 ```
 
-Source-build lists are also written to `~/.cache/environment-setup/brew-source-required.txt`.
+### See the complete deferred source list
+
+```bash
+brew-classify-outdated                 # human-readable full report
+brew-classify-outdated --print-source  # names only (quick + large)
+brew-classify-outdated --json          # machine-readable
+cat ~/.cache/environment-setup/brew-source-required.txt   # from last update-packages
+```
+
+### Outdated packages and uninstall
+
+```bash
+# List outdated
+brew outdated                 # formulae + casks
+brew outdated --formula
+brew outdated --cask
+brew outdated --verbose
+
+# Uninstall specific installed packages
+brew uninstall FORMULA
+brew uninstall --cask CASK
+brew uninstall --force FORMULA          # even if dependents exist (careful)
+
+# Remove packages that are no longer needed after uninstalls/upgrades
+brew autoremove
+brew cleanup -s
+
+# See what depends on a formula before removing it
+brew uses --installed FORMULA
+```
+
+There is no single “uninstall all outdated” command. Typical pattern:
+
+```bash
+brew outdated --formula
+# then either upgrade (preferred) or uninstall packages you no longer want:
+brew uninstall pkg1 pkg2
+brew autoremove && brew cleanup -s
+```
