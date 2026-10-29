@@ -16,7 +16,7 @@ Primary shell: **PowerShell 7** (`pwsh`) at `C:\Users\robb_`.
 
 ## update-packages (Windows)
 
-Repo source: os/windows/bin/update-packages.ps1 (installed copy under ~/.local/bin).
+Repo source: `os/windows/bin/update-packages.ps1` (installed copy under `~/.local/bin`).
 
 | File | Role |
 |------|------|

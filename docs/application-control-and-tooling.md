@@ -108,7 +108,8 @@ python -m pip --version
 
 ### 3. Harden Windows `update-packages.ps1`
 
-Script: `C:\Users\robb_\.local\bin\update-packages.ps1`
+Repo source: `os/windows/bin/update-packages.ps1`  
+Installed copy: `C:\Users\robb_\.local\bin\update-packages.ps1`
 
 - Prefer **`python -m pip`** for upgrade/list/install (never rely on blocked `pip.exe`).
 - After `python -m pip install --upgrade pip`, detect recreated unsigned `Scripts\pip*.exe` launchers, rename them to `*.exe.sac-blocked`, and rewrite the `.cmd` shims.
@@ -167,11 +168,12 @@ uv tool list
 
 | Item | Path |
 |------|------|
-| Windows update script | `C:\Users\robb_\.local\bin\update-packages.ps1` |
+| Windows update script (installed) | `C:\Users\robb_\.local\bin\update-packages.ps1` |
+| Windows update script (repo source) | `os/windows/bin/update-packages.ps1` |
 | Windows update launcher | `C:\Users\robb_\.local\bin\update-packages.cmd` |
 | Python 3.14 Scripts | `C:\Users\robb_\AppData\Local\Programs\Python\Python314\Scripts\` |
 | Git system config | `C:\Program Files\Git\etc\gitconfig` |
-| This documentation project | `C:\Users\robb_\Environment-setup\` |
+| This documentation project | `S:\GitHub\RobbBrock\Environment-setup\` |
 
 ## Incident timeline (summary)
 

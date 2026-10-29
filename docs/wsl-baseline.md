@@ -47,7 +47,9 @@ uv pip install ...
 
 ## update-packages (WSL)
 
-WSL `update-packages` typically covers apt, snap, global npm, VS Code CLIs, Copilot CLI, Grok Build, etc. (exact sections depend on the script in that environment).
+Repo source: `os/ubuntu/bin/update-packages` (installed to `~/.local/bin/update-packages`).
+
+Covers apt, optional snap, user-level npm, arch-aware VS Code CLIs, Copilot CLI, Grok Build, plus shared modules (`shared/update/`) for uv/pipx/cargo when present.
 
 After a run that notices a newer npm major, upgrade with:
 

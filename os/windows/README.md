@@ -1,7 +1,12 @@
 # Windows
 
 ```powershell
+# from this directory
 .\setup.ps1
+# or from repo root
+.\setup.ps1
+# or
+.\os\windows\setup.ps1
 ```
 
 Installs:
