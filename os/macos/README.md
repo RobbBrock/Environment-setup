@@ -10,4 +10,6 @@ bash os/macos/setup.sh
 ```
 
 Installs bash-compatible dotfiles plus a starter `~/.zshrc` (PATH + secrets loader).  
-Customize zsh further as needed; bin scripts are shared from the Linux set as a starting point.
+Customize zsh further as needed.
+
+Homebrew: `update-packages` upgrades **bottles and casks only**. Formulae that need local compile are listed; run `update-packages-brew-source --quick` or `--all` separately (see `TOOLS.md`).

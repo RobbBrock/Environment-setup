@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Wrapper around shared/brew/classify-outdated.py
+set -euo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+_ROOT="${ENV_SETUP_ROOT:-}"
+if [ -z "$_ROOT" ] && [ -f "$HOME/.config/environment-setup/env.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.config/environment-setup/env.sh"
+  _ROOT="${ENV_SETUP_ROOT:-}"
+fi
+SCRIPT=""
+if [ -n "$_ROOT" ] && [ -f "$_ROOT/shared/brew/classify-outdated.py" ]; then
+  SCRIPT="$_ROOT/shared/brew/classify-outdated.py"
+elif [ -f "$HOME/GitHub/RobbBrock/Environment-setup/shared/brew/classify-outdated.py" ]; then
+  SCRIPT="$HOME/GitHub/RobbBrock/Environment-setup/shared/brew/classify-outdated.py"
+else
+  HERE="$(cd "$(dirname "$0")" && pwd)"
+  CAND="$(cd "$HERE/../../.." && pwd)/shared/brew/classify-outdated.py"
+  if [ -f "$CAND" ]; then
+    SCRIPT="$CAND"
+  fi
+fi
+if [ -z "$SCRIPT" ] || [ ! -f "$SCRIPT" ]; then
+  echo "classify-outdated.py not found. Set ENV_SETUP_ROOT or re-run os/macos/setup.sh" >&2
+  exit 1
+fi
+exec /usr/bin/python3 "$SCRIPT" "$@"

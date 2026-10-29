@@ -76,6 +76,8 @@ Summary legend: **OK** = success, **`.` SKIP\*** = intentional skip (not a failu
 
 See [update-packages false-failure resolution](docs/update-packages-resolution.md).
 
+On **macOS**, `update-packages` upgrades Homebrew **bottles and casks only**. Formulae that need local compile are listed; run `update-packages-brew-source --quick` or `--all` (see `os/macos/TOOLS.md`).
+
 ## What gets installed
 
 - Shell startup files (existing files backed up unless forced)

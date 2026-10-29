@@ -8,7 +8,9 @@
 
 | Item | Behavior |
 |------|----------|
-| Homebrew | `brew update && brew upgrade && brew cleanup -s` (can take a long time on Intel when many bottles build from source) |
+| Homebrew (`update-packages`) | Bottles + casks only (download). Lists formulae that need local compile; does **not** build them. |
+| Homebrew source (`update-packages-brew-source`) | Compiles deferred formulae: `--quick` (default), `--large`, or `--all`. `--dry-run` lists only. |
+| Classify | `brew-classify-outdated` — bottles / casks / source-quick / source-large |
 | npm | User prefix `~/.npm-global` |
 | pip (system) | **Skipped** under PEP 668 / no `VIRTUAL_ENV` → summary `. pip (SKIPPED_SYSTEM)`, **not** FAIL |
 | pipx / uv | Shared modules when installed |

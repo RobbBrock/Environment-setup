@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Upgrade Homebrew formulae that require local compilation.
+#   --quick   only small/quick source builds (default)
+#   --all     quick + large/long compiles (llvm, python, node, ...)
+#   --large   only large/long compiles
+#   --dry-run list only
+set -u
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+
+MODE="quick"
+DRY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --quick|-q) MODE=quick; shift ;;
+    --all|-a) MODE=all; shift ;;
+    --large|--long) MODE=large; shift ;;
+    --dry-run|-n) DRY=1; shift ;;
+    -h|--help)
+      cat <<'EOF'
+Usage: update-packages-brew-source [--quick|--all|--large] [--dry-run]
+
+  --quick   small/quick source builds only (default)
+  --all     quick + large/long source builds
+  --large   large/long source builds only
+  --dry-run classify and list packages, do not upgrade
+
+update-packages upgrades bottles and casks only, and prints the deferred
+source-build lists. Use this command when you are ready to compile.
+EOF
+      exit 0
+      ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+if ! command -v brew >/dev/null 2>&1; then
+  echo "brew not found" >&2
+  exit 1
+fi
+if ! command -v brew-classify-outdated >/dev/null 2>&1; then
+  echo "brew-classify-outdated not on PATH; run os/macos/setup.sh first" >&2
+  exit 1
+fi
+
+echo "=========================================="
+echo " Homebrew source builds ($MODE)"
+echo "=========================================="
+brew update || true
+
+# Prefer portable list loading (macOS bash 3.2 has no mapfile)
+LIST_FILE="$(mktemp)"
+case "$MODE" in
+  quick) brew-classify-outdated --print-source-quick >"$LIST_FILE" ;;
+  large) brew-classify-outdated --print-source-large >"$LIST_FILE" ;;
+  all)   brew-classify-outdated --print-source >"$LIST_FILE" ;;
+esac
+
+PKGS=()
+while IFS= read -r line || [ -n "$line" ]; do
+  [ -z "$line" ] && continue
+  PKGS+=("$line")
+done <"$LIST_FILE"
+rm -f "$LIST_FILE"
+
+if [ "${#PKGS[@]}" -eq 0 ]; then
+  echo "No source-build packages in this category."
+  exit 0
+fi
+
+echo "Packages to build from source:"
+for p in "${PKGS[@]}"; do echo "  * $p"; done
+echo
+
+if [ "$DRY" -eq 1 ]; then
+  echo "(dry-run) not upgrading"
+  exit 0
+fi
+
+fail=0
+for p in "${PKGS[@]}"; do
+  echo "---- brew upgrade --build-from-source $p ----"
+  if brew upgrade --build-from-source "$p"; then
+    echo "OK $p"
+  else
+    echo "FAIL $p"
+    fail=1
+  fi
+done
+
+brew cleanup -s || true
+exit "$fail"
