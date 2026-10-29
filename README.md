@@ -89,6 +89,7 @@ See `os/windows/TOOLS.md` and each `os/*/README.md`.
 - [macOS baseline](docs/macos-baseline.md)
 - [Raspberry Pi OS baseline](docs/raspberry-pi-baseline.md)
 - [Parity matrix](docs/parity-matrix.md)
+- [update-packages false-failure resolution](docs/update-packages-resolution.md)
 
 ## Canonical clone location (this PC)
 
