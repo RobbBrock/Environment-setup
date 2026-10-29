@@ -1,15 +1,15 @@
 # Environment-setup
 
-Personal developer environment for **RobbBrock**: shell profiles, custom commands, and host notes across:
+Personal developer environment for **RobbBrock**: shell profiles, custom commands, host baselines, and `update-packages` across Windows, Ubuntu/WSL, macOS, and Raspberry Pi OS.
+
+This repo is **not** part of zSCOUT or other product organizations.
 
 | Folder | Target |
 |--------|--------|
 | `os/windows/` | Windows 10/11 (PowerShell 7) |
 | `os/ubuntu/` | Ubuntu Desktop/Server and **WSL Ubuntu** |
-| `os/macos/` | macOS (bash + zsh starter) |
+| `os/macos/` | macOS (bash + zsh) |
 | `os/raspberry-pi/` | Raspberry Pi OS |
-
-This repo is **not** part of zSCOUT or other product organizations.
 
 ## Quick start (new machine)
 
@@ -29,70 +29,84 @@ cd Environment-setup
 **Ubuntu / WSL / Raspberry Pi OS / macOS:**
 
 ```bash
-chmod +x setup.sh os/windows/setup.ps1 2>/dev/null || true
-chmod +x os/ubuntu/setup.sh os/macos/setup.sh os/raspberry-pi/setup.sh
+chmod +x setup.sh os/*/setup.sh shared/bin/* scripts/*.sh 2>/dev/null || true
 ./setup.sh
 ```
 
-Then open a **new** terminal (or `source ~/.bashrc` / reload pwsh).
+Then open a **new** terminal (or `source ~/.bashrc` / new `pwsh`).
 
 ### Optional secrets
 
 ```bash
 mkdir -p ~/.config/environment-setup
 cp shared/secrets.env.example ~/.config/environment-setup/secrets.env
-# edit secrets.env — never commit it
+# edit secrets.env — never commit real secrets
 ```
 
 ## Layout
 
 ```text
 Environment-setup/
-  setup.ps1 / setup.sh          # auto-detect OS and install
-  docs/                         # SAC incident, baselines
-  shared/                       # secrets example, helpers
+  setup.ps1 / setup.sh     # auto-detect OS → os/<platform>/setup
+  docs/                    # baselines, parity, incident notes
+  scripts/                 # drift checks
+  shared/
+    bin/                   # portable helpers (download-zscout, …)
+    update/                # uv / python / gem modules for Unix updaters
+    secrets.env.example
   os/
-    windows/
-      setup.ps1
-      profile/                  # PowerShell profiles + oh-my-posh theme
-      bin/                      # custom *.ps1 / *.cmd (not large vendor binaries)
-    ubuntu/ | macos/ | raspberry-pi/
-      setup.sh
-      profile/                  # bashrc, profile, …
-      bin/                      # custom shell scripts
+    windows/               # setup.ps1, profile/, bin/
+    ubuntu/                # setup.sh, profile/ (+ WSL overlays), bin/
+    macos/
+    raspberry-pi/
 ```
+
+## update-packages
+
+After setup, `update-packages` is installed to `~/.local/bin` (Windows: also `update-packages.ps1`).
+
+| Platform | Source |
+|----------|--------|
+| Windows | `os/windows/bin/update-packages.ps1` |
+| Ubuntu/WSL | `os/ubuntu/bin/update-packages` + `shared/update/*` |
+| macOS | `os/macos/bin/update-packages` + `shared/update/*` |
+| Raspberry Pi | `os/raspberry-pi/bin/update-packages` + `shared/update/*` |
+
+Summary legend: **OK** = success, **`.` SKIP\*** = intentional skip (not a failure), **FAIL** = real error (non-zero exit).
+
+See [update-packages false-failure resolution](docs/update-packages-resolution.md).
 
 ## What gets installed
 
-- Shell startup files (with backup of existing files unless you force)
-- Custom scripts into `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`)
+- Shell startup files (existing files backed up unless forced)
+- Custom scripts → `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`)
 - User PATH entry for `~/.local/bin` (Windows setup)
-- Example secrets file under `~/.config/environment-setup/`
+- `~/.config/environment-setup/` (secrets example, `env.sh` / `env.ps1`, overlays)
 
-## What is **not** vendored
+## What is not vendored
 
-Large third-party binaries are installed by their own installers (documented per OS):
+Install separately (see each `os/*/TOOLS.md`):
 
-- `uv` / `uvx`
-- `oh-my-posh`
-- GitHub CLI (`gh`)
-- Node/npm, Python, Scoop/Winget packages
+- `uv` / `uvx`, oh-my-posh, GitHub CLI (`gh`)
+- Node/npm, Python, Scoop/Winget/Homebrew packages
 - Claude CLI, Warp/Oz, Copilot CLI, etc.
 
-See `os/windows/TOOLS.md` and each `os/*/README.md`.
+## Documentation
 
-## Docs
-
-- [Application Control / Smart App Control fixes](docs/application-control-and-tooling.md)
-- [Windows baseline](docs/windows-baseline.md)
-- [WSL/Ubuntu baseline](docs/wsl-baseline.md)
-- [macOS baseline](docs/macos-baseline.md)
-- [Raspberry Pi OS baseline](docs/raspberry-pi-baseline.md)
-- [Parity matrix](docs/parity-matrix.md)
-- [update-packages false-failure resolution](docs/update-packages-resolution.md)
+| Doc | Description |
+|-----|-------------|
+| [Application Control / SAC](docs/application-control-and-tooling.md) | Windows Smart App Control blocks on Git/pip and workarounds |
+| [Windows baseline](docs/windows-baseline.md) | Tools and Windows `update-packages` |
+| [WSL/Ubuntu baseline](docs/wsl-baseline.md) | pip/PEP 668, WSL updater |
+| [macOS baseline](docs/macos-baseline.md) | Homebrew updater, gem/pip skips, verification |
+| [Raspberry Pi baseline](docs/raspberry-pi-baseline.md) | APT-first Pi updater |
+| [Parity matrix](docs/parity-matrix.md) | Feature matrix across OSes |
+| [update-packages resolution](docs/update-packages-resolution.md) | pip/gem false-FAIL root cause and fix |
 
 ## Canonical clone location (this PC)
 
 ```text
 S:\GitHub\RobbBrock\Environment-setup
 ```
+
+Remote: https://github.com/RobbBrock/Environment-setup
