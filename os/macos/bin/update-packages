@@ -45,10 +45,29 @@ _ROOT="${ENV_SETUP_ROOT:-}"
 if [ -z "$_ROOT" ] && [ -f "$HOME/.config/environment-setup/env.sh" ]; then . "$HOME/.config/environment-setup/env.sh"; _ROOT="${ENV_SETUP_ROOT:-}"; fi
 if [ -n "$_ROOT" ] && [ -f "$_ROOT/shared/update/load-all.sh" ]; then . "$_ROOT/shared/update/load-all.sh"; fi
 
-echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
+echo ""
+echo "=========================================="
+echo " Summary"
+echo "=========================================="
 fail=0
-for row in "${RESULTS[@]:-}"; do
-  k="${row%%|*}"; v="${row#*|}"
-  case "$v" in OK) echo "  OK $k" ;; MISSING|SKIPPED_OR_FAILED) echo "  . $k ($v)" ;; *) echo "  FAIL $k"; fail=1 ;; esac
-done
+if [ "${#RESULTS[@]}" -eq 0 ]; then
+  echo "  (no managers ran)"
+else
+  for row in "${RESULTS[@]}"; do
+    k="${row%%|*}"
+    v="${row#*|}"
+    case "$v" in
+      OK)
+        echo "  OK   $k"
+        ;;
+      SKIP*|MISSING|SKIPPED*)
+        echo "  .    $k ($v)"
+        ;;
+      *)
+        echo "  FAIL $k ($v)"
+        fail=1
+        ;;
+    esac
+  done
+fi
 exit "$fail"

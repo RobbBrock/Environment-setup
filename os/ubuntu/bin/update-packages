@@ -59,11 +59,29 @@ if [ -n "$_ROOT" ] && [ -f "$_ROOT/shared/update/load-all.sh" ]; then
   . "$_ROOT/shared/update/load-all.sh"
 fi
 
-echo ""; echo "=========================================="; echo " Summary"; echo "=========================================="
+echo ""
+echo "=========================================="
+echo " Summary"
+echo "=========================================="
 fail=0
-for row in "${RESULTS[@]:-}"; do
-  k="${row%%|*}"; v="${row#*|}"
-  if [ "$v" = OK ]; then echo "  OK $k"; else echo "  FAIL $k"; fail=1; fi
-done
-[ "${#RESULTS[@]}" -eq 0 ] && echo "  (no managers ran)"
+if [ "${#RESULTS[@]}" -eq 0 ]; then
+  echo "  (no managers ran)"
+else
+  for row in "${RESULTS[@]}"; do
+    k="${row%%|*}"
+    v="${row#*|}"
+    case "$v" in
+      OK)
+        echo "  OK   $k"
+        ;;
+      SKIP*|MISSING|SKIPPED*)
+        echo "  .    $k ($v)"
+        ;;
+      *)
+        echo "  FAIL $k ($v)"
+        fail=1
+        ;;
+    esac
+  done
+fi
 exit "$fail"

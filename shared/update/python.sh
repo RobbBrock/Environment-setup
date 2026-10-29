@@ -22,7 +22,7 @@ if need python3; then
       python3 -m pip install --upgrade pip && record pip OK || record pip FAILED
     fi
   else
-    echo "system python3: skip global pip upgrades (PEP 668). Use uv/pipx/venv."
+    echo "system python3: skip global pip upgrades (PEP 668 externally-managed). Use uv/pipx/venv."
     record pip SKIPPED_SYSTEM
   fi
 fi
