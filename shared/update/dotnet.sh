@@ -1,9 +1,11 @@
-# Update installed .NET SDK major lines to the latest stable release for this OS.
-# Strategy (first match that can act wins per major):
-#   1. Homebrew formulae/casks named like dotnet / dotnet@N / dotnet-sdk
-#   2. APT packages dotnet-sdk-N.0 (Microsoft or distro feed)
-#   3. Official dotnet-install.sh for each stable major.0 channel (user install dir)
-# Preview/RC-only installs are listed but not upgraded (stable-only policy).
+# Update installed .NET SDK lines for this OS.
+# Strategy (first match that can act wins):
+#   1. Homebrew formulae/casks named like dotnet / dotnet@N / dotnet-sdk*
+#   2. APT packages matching installed dotnet-sdk-*
+#   3. Official dotnet-install.sh:
+#        stable majors → --channel N.0
+#        preview majors → --channel N.0 --quality preview
+# Preview/RC installs are refreshed when present (not installed from scratch here).
 : "${RESULTS:=()}"
 need() { command -v "$1" >/dev/null 2>&1; }
 record() { RESULTS+=("$1|$2"); }
@@ -14,7 +16,7 @@ if ! need dotnet; then
   return 0 2>/dev/null || true
 fi
 
-echo_section ".NET SDKs (stable)"
+echo_section ".NET SDKs"
 
 _sdk_list="$(dotnet --list-sdks 2>/dev/null || true)"
 if [ -z "$_sdk_list" ]; then
@@ -30,11 +32,9 @@ echo "$_sdk_list" | while IFS= read -r _line || [ -n "$_line" ]; do
   echo "    • $_line"
 done
 
-# Stable versions: major.minor.patch with no prerelease suffix before the path.
-# Example stable:  "9.0.320 [path]"
-# Example preview: "11.0.100-rc.3.26522.148 [path]"
+# Stable: "9.0.320 [path]"  |  Preview: "11.0.100-rc.3.26522.148 [path]"
 _stable_majors=""
-_preview_only=""
+_preview_majors=""
 while IFS= read -r _line || [ -n "$_line" ]; do
   [ -z "$_line" ] && continue
   if echo "$_line" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+[[:space:]]'; then
@@ -45,32 +45,28 @@ while IFS= read -r _line || [ -n "$_line" ]; do
     esac
   elif echo "$_line" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-'; then
     _maj="$(echo "$_line" | sed -E 's/^([0-9]+)\..*/\1/')"
-    case " $_stable_majors " in
+    case " $_preview_majors " in
       *" $_maj "*) ;;
-      *)
-        case " $_preview_only " in
-          *" $_maj "*) ;;
-          *) _preview_only="${_preview_only:+$_preview_only }$_maj" ;;
-        esac
-        ;;
+      *) _preview_majors="${_preview_majors:+$_preview_majors }$_maj" ;;
     esac
   fi
 done <<EOF
 $_sdk_list
 EOF
 
-if [ -n "$_preview_only" ]; then
-  echo "  Preview/RC-only majors (not auto-upgraded): $_preview_only"
+if [ -n "$_stable_majors" ]; then
+  echo "  Stable majors to refresh: $_stable_majors"
+fi
+if [ -n "$_preview_majors" ]; then
+  echo "  Preview/RC majors to refresh: $_preview_majors"
 fi
 
-if [ -z "$_stable_majors" ]; then
-  echo "  No stable SDK majors installed; nothing to upgrade."
-  record ".NET SDKs" SKIPPED_NO_STABLE
-  unset _sdk_list _stable_majors _preview_only _line _maj
+if [ -z "$_stable_majors" ] && [ -z "$_preview_majors" ]; then
+  echo "  No recognizable SDK majors; nothing to upgrade."
+  record ".NET SDKs" SKIPPED_NONE
+  unset _sdk_list _stable_majors _preview_majors _line _maj
   return 0 2>/dev/null || true
 fi
-
-echo "  Stable majors to refresh: $_stable_majors"
 
 _dotnet_fail=0
 _dotnet_did=0
@@ -81,7 +77,7 @@ if need brew; then
   while IFS= read -r _f || [ -n "$_f" ]; do
     [ -z "$_f" ] && continue
     case "$_f" in
-      dotnet|dotnet@*|dotnet-sdk|dotnet-sdk@*)
+      dotnet|dotnet@*|dotnet-sdk|dotnet-sdk@*|dotnet-sdk-preview|dotnet-preview)
         _brew_pkgs="${_brew_pkgs:+$_brew_pkgs }$_f"
         ;;
     esac
@@ -95,8 +91,6 @@ EOF
     if brew upgrade $_brew_pkgs; then
       _dotnet_did=1
     else
-      # brew upgrade exits non-zero when already up to date for some versions; treat
-      # "already installed" style outcomes as OK if brew still succeeds listing.
       echo "  brew upgrade reported a non-zero status; checking whether packages remain installed."
       _ok=1
       for _p in $_brew_pkgs; do
@@ -115,21 +109,21 @@ EOF
   unset _brew_pkgs _f
 fi
 
-# ── APT (dotnet-sdk-N.0 packages) ─────────────────────────────────────────────
+# ── APT (dotnet-sdk-* packages already installed) ─────────────────────────────
 if [ "$_dotnet_did" -eq 0 ] && need dpkg-query && need apt-get; then
   _apt_pkgs=""
   while IFS= read -r _pkg || [ -n "$_pkg" ]; do
     [ -z "$_pkg" ] && continue
     case "$_pkg" in
-      dotnet-sdk-*.*)
+      dotnet-sdk-*)
         _apt_pkgs="${_apt_pkgs:+$_apt_pkgs }$_pkg"
         ;;
     esac
   done <<EOF
 $(dpkg-query -W -f='${Package}\n' 'dotnet-sdk-*' 2>/dev/null || true)
 EOF
-  # Also map stable majors → conventional package names if not already installed under another name
-  for _maj in $_stable_majors; do
+  for _maj in $_stable_majors $_preview_majors; do
+    [ -z "$_maj" ] && continue
     _cand="dotnet-sdk-${_maj}.0"
     case " $_apt_pkgs " in
       *" $_cand "*) ;;
@@ -152,7 +146,7 @@ EOF
   unset _apt_pkgs _pkg _maj _cand
 fi
 
-# ── Official install script (per stable major.0 channel) ───────────────────────
+# ── Official install script (stable + preview channels) ───────────────────────
 if [ "$_dotnet_did" -eq 0 ]; then
   _install_dir=""
   _first_path="$(echo "$_sdk_list" | head -1 | sed -E 's/.*\[(.*)\]/\1/' | sed 's/[[:space:]]*$//')"
@@ -168,26 +162,37 @@ if [ "$_dotnet_did" -eq 0 ]; then
     _install_dir="${DOTNET_ROOT:-$HOME/.dotnet}"
   fi
 
+  _run_install() {
+    # $1=channel  $2=extra args (may be empty)  — uses $_script and $_install_dir
+    _ch="$1"
+    shift
+    echo "  dotnet-install.sh --channel $_ch $* --install-dir $_install_dir"
+    if bash "$_script" --channel "$_ch" "$@" --install-dir "$_install_dir"; then
+      _dotnet_did=1
+      return 0
+    fi
+    if [ ! -w "$_install_dir" ] 2>/dev/null; then
+      echo "  install dir not writable; retrying default user location"
+      if bash "$_script" --channel "$_ch" "$@"; then
+        _dotnet_did=1
+        return 0
+      fi
+    fi
+    return 1
+  }
+
   _script="$(mktemp 2>/dev/null || echo /tmp/dotnet-install.$$)"
   if curl -fsSL "https://dot.net/v1/dotnet-install.sh" -o "$_script"; then
     chmod +x "$_script" 2>/dev/null || true
     for _maj in $_stable_majors; do
-      _channel="${_maj}.0"
-      echo "  dotnet-install.sh --channel $_channel --install-dir $_install_dir"
-      if ! bash "$_script" --channel "$_channel" --install-dir "$_install_dir"; then
-        # Retry without custom dir if not writable
-        if [ ! -w "$_install_dir" ] 2>/dev/null; then
-          echo "  install dir not writable; retrying default user location"
-          if ! bash "$_script" --channel "$_channel"; then
-            _dotnet_fail=1
-          else
-            _dotnet_did=1
-          fi
-        else
-          _dotnet_fail=1
-        fi
-      else
-        _dotnet_did=1
+      if ! _run_install "${_maj}.0"; then
+        _dotnet_fail=1
+      fi
+    done
+    for _maj in $_preview_majors; do
+      # Keep preview majors on the preview quality band for that feature band.
+      if ! _run_install "${_maj}.0" --quality preview; then
+        _dotnet_fail=1
       fi
     done
   else
@@ -195,7 +200,8 @@ if [ "$_dotnet_did" -eq 0 ]; then
     _dotnet_fail=1
   fi
   rm -f "$_script" 2>/dev/null || true
-  unset _install_dir _first_path _script _maj _channel
+  unset _install_dir _first_path _script _maj _ch
+  unset -f _run_install 2>/dev/null || true
 fi
 
 if [ "$_dotnet_fail" -ne 0 ]; then
@@ -212,4 +218,4 @@ else
   record ".NET SDKs" SKIPPED_NO_METHOD
 fi
 
-unset _sdk_list _stable_majors _preview_only _line _maj _dotnet_fail _dotnet_did
+unset _sdk_list _stable_majors _preview_majors _line _maj _dotnet_fail _dotnet_did
