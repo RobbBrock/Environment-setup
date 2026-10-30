@@ -2,8 +2,11 @@
 .SYNOPSIS
     Detects and updates all installed package managers and their packages.
 .DESCRIPTION
-    Checks for: Scoop, Winget, npm, uv, pip, pipx, Chocolatey, cargo, gem, mise, Grok Build
+    Checks for: Scoop, Winget, npm, uv, pip, pipx, Chocolatey, cargo, gem, mise,
+    .NET SDKs (stable majors + Preview via winget when installed), Copilot CLI, Grok Build
     uv is self-updated first (before tool upgrades) so later uv commands use the newest binary.
+    .NET: each stable major via Microsoft.DotNet.SDK.<N>; any installed prerelease also
+    refreshes Microsoft.DotNet.SDK.Preview (install fallback for VS/ARP registrations).
 #>
 
 function Write-Section([string]$Name) {
@@ -234,6 +237,121 @@ if (Get-Command mise -ErrorAction SilentlyContinue) {
     } catch { $results['mise'] = 'FAILED'; Write-Warning "mise: $_" }
 }
 
+# ── .NET SDKs (stable majors + Preview via winget) ──────────────────────────────
+# Stable majors → Microsoft.DotNet.SDK.<N>. Any installed prerelease/RC also refreshes
+# Microsoft.DotNet.SDK.Preview (install fallback when only VS/ARP-registered).
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    Write-Section '.NET SDKs'
+    try {
+        $sdkLines = @(dotnet --list-sdks 2>$null)
+        if (-not $sdkLines -or $sdkLines.Count -eq 0) {
+            Write-Host '  No SDKs reported by dotnet --list-sdks.' -ForegroundColor Yellow
+            $results['.NET SDKs'] = 'OK'
+        } elseif (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Warning 'winget not found; cannot upgrade .NET SDKs via package manager.'
+            $results['.NET SDKs'] = 'FAILED'
+        } else {
+            Write-Host '  Installed SDKs:' -ForegroundColor Green
+            foreach ($line in $sdkLines) {
+                Write-Host "    • $line"
+            }
+
+            $stableMajors = [System.Collections.Generic.SortedSet[int]]::new()
+            $previewMajors = [System.Collections.Generic.SortedSet[int]]::new()
+            $hasPreview = $false
+            foreach ($line in $sdkLines) {
+                $trim = ([string]$line).Trim()
+                if ([string]::IsNullOrWhiteSpace($trim)) { continue }
+                # Stable: "9.0.320 [path]" — patch digits then whitespace (no '-' prerelease).
+                if ($trim -match '^(\d+)\.\d+\.\d+\s') {
+                    [void]$stableMajors.Add([int]$Matches[1])
+                } elseif ($trim -match '^(\d+)\.\d+\.\d+-') {
+                    [void]$previewMajors.Add([int]$Matches[1])
+                    $hasPreview = $true
+                }
+            }
+
+            if ($stableMajors.Count -gt 0) {
+                Write-Host ("  Stable majors: " + (($stableMajors | ForEach-Object { $_ }) -join ', ')) -ForegroundColor Green
+            }
+            if ($hasPreview) {
+                $prevList = ($previewMajors | ForEach-Object { $_ }) -join ', '
+                Write-Host "  Preview/RC majors present (will refresh Microsoft.DotNet.SDK.Preview): $prevList" -ForegroundColor Cyan
+            }
+
+            if ($stableMajors.Count -eq 0 -and -not $hasPreview) {
+                Write-Host '  No recognizable SDK majors; nothing to upgrade.' -ForegroundColor Yellow
+                $results['.NET SDKs'] = 'OK'
+            } else {
+                # winget: 0 = success. Same numeric codes are reused for "already current"
+                # and "not installed under this id", so always inspect stdout/stderr text.
+                $wingetBenignCodes = @(-1978335189, -1978335212)
+                $allOk = $true
+
+                function Update-WingetDotNetSdk([string]$PackageId, [string]$Label) {
+                    Write-Host "  Upgrading $PackageId ($Label)…" -ForegroundColor Cyan
+                    $upgradeOut = & winget upgrade --id $PackageId --exact --accept-package-agreements --accept-source-agreements 2>&1
+                    $upgradeOut | ForEach-Object { Write-Host $_ }
+                    $upgradeCode = $LASTEXITCODE
+                    $upgradeText = ($upgradeOut | Out-String)
+
+                    $upgradeOk = ($upgradeCode -eq 0) -or (
+                        $upgradeText -match '(?i)no available upgrade|no applicable upgrade|no newer package|already (installed|up[- ]to[- ]date)'
+                    )
+                    # Not registered with winget (common for VS/ARP SDK installs) → install path.
+                    $notRegistered = $upgradeText -match '(?i)no installed package found matching input criteria'
+
+                    if ($upgradeOk -and -not $notRegistered) {
+                        return $true
+                    }
+
+                    Write-Host "  winget upgrade exit $upgradeCode; trying winget install --id $PackageId" -ForegroundColor Yellow
+                    $installOut = & winget install --id $PackageId --exact --accept-package-agreements --accept-source-agreements 2>&1
+                    $installOut | ForEach-Object { Write-Host $_ }
+                    $installCode = $LASTEXITCODE
+                    $installText = ($installOut | Out-String)
+                    $installOk = ($installCode -eq 0) -or (
+                        $wingetBenignCodes -contains $installCode
+                    ) -or (
+                        $installText -match '(?i)already (installed|up[- ]to[- ]date)|no available upgrade|no applicable upgrade|no newer package|successfully installed'
+                    )
+                    if (-not $installOk) {
+                        Write-Warning "Failed to upgrade/install $PackageId (exit $installCode)."
+                        return $false
+                    }
+                    return $true
+                }
+
+                foreach ($major in $stableMajors) {
+                    $packageId = if ($major -eq 3) {
+                        'Microsoft.DotNet.SDK.3_1'
+                    } else {
+                        "Microsoft.DotNet.SDK.$major"
+                    }
+                    if (-not (Update-WingetDotNetSdk -PackageId $packageId -Label "stable major $major")) {
+                        $allOk = $false
+                    }
+                }
+
+                if ($hasPreview) {
+                    if (-not (Update-WingetDotNetSdk -PackageId 'Microsoft.DotNet.SDK.Preview' -Label 'preview/RC channel')) {
+                        $allOk = $false
+                    }
+                }
+
+                Write-Host '  SDKs after update:' -ForegroundColor Green
+                foreach ($line in @(dotnet --list-sdks 2>$null)) {
+                    Write-Host "    • $line"
+                }
+
+                $results['.NET SDKs'] = if ($allOk) { 'OK' } else { 'FAILED' }
+            }
+        }
+    } catch {
+        $results['.NET SDKs'] = 'FAILED'
+        Write-Warning ".NET SDKs: $_"
+    }
+}
 
 # ── GitHub Copilot CLI ────────────────────────────────────────────────────────
 if (Get-Command copilot -ErrorAction SilentlyContinue) {
