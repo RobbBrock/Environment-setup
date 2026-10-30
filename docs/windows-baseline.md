@@ -32,7 +32,8 @@ Typical managers touched (when present):
 5. uv tools (`uv tool upgrade --all`)  
 6. pip (via `python -m pip`, with SAC shim repair)  
 7. pipx, Chocolatey, cargo, gem, mise (if installed)  
-8. Grok Build  
+8. .NET SDKs — each installed **stable** major via `winget` (`Microsoft.DotNet.SDK.<N>`); preview/RC-only majors are listed, not upgraded  
+9. Copilot CLI, Grok Build  
 
 ### pip section behavior (post–SAC fix)
 

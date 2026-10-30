@@ -2,8 +2,10 @@
 .SYNOPSIS
     Detects and updates all installed package managers and their packages.
 .DESCRIPTION
-    Checks for: Scoop, Winget, npm, uv, pip, pipx, Chocolatey, cargo, gem, mise, Grok Build
+    Checks for: Scoop, Winget, npm, uv, pip, pipx, Chocolatey, cargo, gem, mise,
+    .NET SDKs (stable majors via winget), Copilot CLI, Grok Build
     uv is self-updated first (before tool upgrades) so later uv commands use the newest binary.
+    .NET preview/RC-only majors are listed but not auto-upgraded (stable-only policy).
 #>
 
 function Write-Section([string]$Name) {
@@ -234,6 +236,107 @@ if (Get-Command mise -ErrorAction SilentlyContinue) {
     } catch { $results['mise'] = 'FAILED'; Write-Warning "mise: $_" }
 }
 
+# ── .NET SDKs (stable majors → latest via winget) ───────────────────────────────
+# For each installed stable major (e.g. 8/9/10), upgrade Microsoft.DotNet.SDK.<N>.
+# Preview/RC-only majors (e.g. 11 while still pre-release) are reported, not upgraded.
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    Write-Section '.NET SDKs (stable)'
+    try {
+        $sdkLines = @(dotnet --list-sdks 2>$null)
+        if (-not $sdkLines -or $sdkLines.Count -eq 0) {
+            Write-Host '  No SDKs reported by dotnet --list-sdks.' -ForegroundColor Yellow
+            $results['.NET SDKs'] = 'OK'
+        } elseif (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Warning 'winget not found; cannot upgrade .NET SDKs via package manager.'
+            $results['.NET SDKs'] = 'FAILED'
+        } else {
+            Write-Host '  Installed SDKs:' -ForegroundColor Green
+            foreach ($line in $sdkLines) {
+                Write-Host "    • $line"
+            }
+
+            $stableMajors = [System.Collections.Generic.SortedSet[int]]::new()
+            $previewOnlyMajors = [System.Collections.Generic.SortedSet[int]]::new()
+            foreach ($line in $sdkLines) {
+                $trim = ([string]$line).Trim()
+                if ([string]::IsNullOrWhiteSpace($trim)) { continue }
+                # Stable: "9.0.320 [path]" — patch digits then whitespace (no '-' prerelease).
+                if ($trim -match '^(\d+)\.\d+\.\d+\s') {
+                    [void]$stableMajors.Add([int]$Matches[1])
+                } elseif ($trim -match '^(\d+)\.\d+\.\d+-') {
+                    [void]$previewOnlyMajors.Add([int]$Matches[1])
+                }
+            }
+            foreach ($m in @($stableMajors)) {
+                [void]$previewOnlyMajors.Remove($m)
+            }
+
+            if ($previewOnlyMajors.Count -gt 0) {
+                $prevList = ($previewOnlyMajors | ForEach-Object { $_ }) -join ', '
+                Write-Host "  Preview/RC-only majors (not auto-upgraded): $prevList" -ForegroundColor Yellow
+            }
+
+            if ($stableMajors.Count -eq 0) {
+                Write-Host '  No stable SDK majors installed; nothing to upgrade.' -ForegroundColor Green
+                $results['.NET SDKs'] = 'OK'
+            } else {
+                # winget: 0 = success. Same numeric codes are reused for "already current"
+                # and "not installed under this id", so always inspect stdout/stderr text.
+                $wingetBenignCodes = @(-1978335189, -1978335212)
+                $allOk = $true
+
+                foreach ($major in $stableMajors) {
+                    $packageId = if ($major -eq 3) {
+                        'Microsoft.DotNet.SDK.3_1'
+                    } else {
+                        "Microsoft.DotNet.SDK.$major"
+                    }
+
+                    Write-Host "  Upgrading $packageId (major $major)…" -ForegroundColor Cyan
+                    $upgradeOut = & winget upgrade --id $packageId --exact --accept-package-agreements --accept-source-agreements 2>&1
+                    $upgradeOut | ForEach-Object { Write-Host $_ }
+                    $upgradeCode = $LASTEXITCODE
+                    $upgradeText = ($upgradeOut | Out-String)
+
+                    $upgradeOk = ($upgradeCode -eq 0) -or (
+                        $upgradeText -match '(?i)no available upgrade|no applicable upgrade|no newer package|already (installed|up[- ]to[- ]date)'
+                    )
+                    # Not registered with winget (common for VS/ARP SDK installs) → install path.
+                    $notRegistered = $upgradeText -match '(?i)no installed package found matching input criteria'
+
+                    if ($upgradeOk -and -not $notRegistered) {
+                        continue
+                    }
+
+                    Write-Host "  winget upgrade exit $upgradeCode; trying winget install --id $packageId" -ForegroundColor Yellow
+                    $installOut = & winget install --id $packageId --exact --accept-package-agreements --accept-source-agreements 2>&1
+                    $installOut | ForEach-Object { Write-Host $_ }
+                    $installCode = $LASTEXITCODE
+                    $installText = ($installOut | Out-String)
+                    $installOk = ($installCode -eq 0) -or (
+                        $wingetBenignCodes -contains $installCode
+                    ) -or (
+                        $installText -match '(?i)already (installed|up[- ]to[- ]date)|no available upgrade|no applicable upgrade|no newer package|successfully installed'
+                    )
+                    if (-not $installOk) {
+                        Write-Warning "Failed to upgrade/install $packageId (exit $installCode)."
+                        $allOk = $false
+                    }
+                }
+
+                Write-Host '  SDKs after update:' -ForegroundColor Green
+                foreach ($line in @(dotnet --list-sdks 2>$null)) {
+                    Write-Host "    • $line"
+                }
+
+                $results['.NET SDKs'] = if ($allOk) { 'OK' } else { 'FAILED' }
+            }
+        }
+    } catch {
+        $results['.NET SDKs'] = 'FAILED'
+        Write-Warning ".NET SDKs: $_"
+    }
+}
 
 # ── GitHub Copilot CLI ────────────────────────────────────────────────────────
 if (Get-Command copilot -ErrorAction SilentlyContinue) {

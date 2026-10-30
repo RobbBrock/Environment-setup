@@ -52,7 +52,7 @@ Environment-setup/
   scripts/                 # drift checks
   shared/
     bin/                   # portable helpers (download-zscout, …)
-    update/                # uv / python / gem modules for Unix updaters
+    update/                # uv / python / gem / dotnet modules for Unix updaters
     secrets.env.example
   os/
     windows/               # setup.ps1, profile/, bin/

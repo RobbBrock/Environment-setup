@@ -7,6 +7,7 @@
 | uv self + tools | Yes | shared module | shared module | shared module |
 | pip/pipx | SAC-safe pip | pipx; system pip → `SKIPPED_SYSTEM` (not FAIL) | same shared module | same |
 | cargo/gem/mise | Yes | shared module; gem skips if not writable | same | same |
+| .NET SDKs (stable majors) | winget `Microsoft.DotNet.SDK.<N>` | shared `dotnet.sh` (APT / install script) | shared `dotnet.sh` (brew / install script) | shared `dotnet.sh` |
 | Copilot CLI | Yes | Yes | Yes | if installed |
 | Grok | Yes | Yes | Yes | if installed |
 | VS Code CLI | desktop/winget | arch-aware | darwin arch | opt-in arm64 |
