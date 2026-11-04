@@ -71,11 +71,17 @@ fi
 echo "=========================================="
 echo " Homebrew source builds ($MODE)"
 echo "=========================================="
-brew update || true
+
+CLASSIFY_JSON="$HOME/.cache/environment-setup/brew-classify-last.json"
+# Prefer the cache from the last update-packages run when it is fresh enough
+# (default 6h). When the cache is used, skip brew update so the package set
+# still matches. Set BREW_CLASSIFY_CACHE_MAX_AGE_SEC=0 to always reclassify.
+CACHE_MAX_AGE_SEC="${BREW_CLASSIFY_CACHE_MAX_AGE_SEC:-21600}"
 
 PKGS=()
 if [ "${#EXPLICIT[@]}" -gt 0 ]; then
   # Named packages win; optional mode flags are ignored for membership
+  brew update || true
   PKGS=("${EXPLICIT[@]}")
 else
   if ! command -v brew-classify-outdated >/dev/null 2>&1; then
@@ -83,11 +89,44 @@ else
     exit 1
   fi
   LIST_FILE="$(mktemp)"
+  _use_cache=0
+  if [ -f "$CLASSIFY_JSON" ]; then
+    _now="$(date +%s)"
+    _mtime="$(stat -f %m "$CLASSIFY_JSON" 2>/dev/null || stat -c %Y "$CLASSIFY_JSON" 2>/dev/null || echo 0)"
+    _age=$((_now - _mtime))
+    if [ "$CACHE_MAX_AGE_SEC" -lt 0 ] || [ "$_age" -le "$CACHE_MAX_AGE_SEC" ]; then
+      _use_cache=1
+      echo "Using classification cache (${_age}s old): $CLASSIFY_JSON"
+    else
+      echo "Classification cache stale (${_age}s > ${CACHE_MAX_AGE_SEC}s); reclassifying."
+    fi
+  fi
+  if [ "$_use_cache" -eq 0 ]; then
+    brew update || true
+  fi
   case "$MODE" in
-    quick) brew-classify-outdated --print-source-quick >"$LIST_FILE" ;;
-    large) brew-classify-outdated --print-source-large >"$LIST_FILE" ;;
-    all)   brew-classify-outdated --print-source >"$LIST_FILE" ;;
-    *) echo "Internal error: bad mode $MODE" >&2; exit 2 ;;
+    quick)
+      if [ "$_use_cache" -eq 1 ]; then
+        brew-classify-outdated --from-json "$CLASSIFY_JSON" --print-source-quick >"$LIST_FILE"
+      else
+        brew-classify-outdated --write-json "$CLASSIFY_JSON" --print-source-quick >"$LIST_FILE"
+      fi
+      ;;
+    large)
+      if [ "$_use_cache" -eq 1 ]; then
+        brew-classify-outdated --from-json "$CLASSIFY_JSON" --print-source-large >"$LIST_FILE"
+      else
+        brew-classify-outdated --write-json "$CLASSIFY_JSON" --print-source-large >"$LIST_FILE"
+      fi
+      ;;
+    all)
+      if [ "$_use_cache" -eq 1 ]; then
+        brew-classify-outdated --from-json "$CLASSIFY_JSON" --print-source >"$LIST_FILE"
+      else
+        brew-classify-outdated --write-json "$CLASSIFY_JSON" --print-source >"$LIST_FILE"
+      fi
+      ;;
+    *) echo "Internal error: bad mode $MODE" >&2; rm -f "$LIST_FILE"; exit 2 ;;
   esac
   while IFS= read -r line || [ -n "$line" ]; do
     [ -z "$line" ] && continue

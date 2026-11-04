@@ -7,6 +7,9 @@ Casks are listed separately (binary downloads; not compiled).
 Usage:
   classify-outdated.py
   classify-outdated.py --json
+  classify-outdated.py --write-json PATH
+  classify-outdated.py --from-json PATH
+  classify-outdated.py --from-json PATH --print-bottles
   classify-outdated.py --print-bottles
   classify-outdated.py --print-source
   classify-outdated.py --print-source-quick
@@ -64,13 +67,51 @@ HEAVY_BUILD_DEPS = {
 }
 
 
+def _terminate(proc: subprocess.Popen[str]) -> None:
+    """Best-effort stop of a child process after interrupt/cancel."""
+    if proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+        proc.wait(timeout=5)
+    except Exception:  # noqa: BLE001
+        try:
+            proc.kill()
+            proc.wait(timeout=2)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def run(cmd: list[str]) -> str:
-    return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    try:
+        out, _ = p.communicate()
+    except KeyboardInterrupt:
+        _terminate(p)
+        raise
+    if p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, cmd, output=out)
+    return out or ""
 
 
 def run_ok(cmd: list[str]) -> tuple[int, str]:
-    p = subprocess.run(cmd, text=True, capture_output=True)
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+    p = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        out, err = p.communicate()
+    except KeyboardInterrupt:
+        _terminate(p)
+        raise
+    return p.returncode or 0, (out or "") + (err or "")
 
 
 def brew_info_json(name: str, cask: bool = False) -> dict[str, Any]:
@@ -179,16 +220,65 @@ def classify() -> dict[str, Any]:
     }
 
 
+def load_classify_json(path: str) -> dict[str, Any]:
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    if not isinstance(data, dict):
+        raise ValueError(f"invalid classify cache (not an object): {path}")
+    for key in ("bottles", "source_quick", "source_large", "casks"):
+        if key not in data or not isinstance(data[key], list):
+            data[key] = []
+    return data
+
+
+def write_classify_json(path: str, data: dict[str, Any]) -> None:
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--json", action="store_true", help="Print classification JSON to stdout")
+    ap.add_argument(
+        "--write-json",
+        metavar="PATH",
+        help="Write classification JSON to PATH (in addition to normal output mode)",
+    )
+    ap.add_argument(
+        "--from-json",
+        metavar="PATH",
+        help="Load a previously written classification JSON instead of re-querying brew",
+    )
     ap.add_argument("--print-bottles", action="store_true")
     ap.add_argument("--print-source", action="store_true")
     ap.add_argument("--print-source-quick", action="store_true")
     ap.add_argument("--print-source-large", action="store_true")
     ap.add_argument("--print-casks", action="store_true")
     args = ap.parse_args()
-    data = classify()
+    try:
+        if args.from_json:
+            data = load_classify_json(args.from_json)
+        else:
+            data = classify()
+    except KeyboardInterrupt:
+        print("\nInterrupted (Ctrl+C). Classification cancelled.", file=sys.stderr)
+        return 130
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"Failed to load classify cache: {exc}", file=sys.stderr)
+        return 1
+
+    if args.write_json:
+        try:
+            write_classify_json(args.write_json, data)
+        except OSError as exc:
+            print(f"Failed to write classify cache: {exc}", file=sys.stderr)
+            return 1
 
     if args.print_bottles:
         print("\n".join(x["name"] for x in data["bottles"]))
@@ -247,4 +337,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        # Safety net for interrupts outside main()'s classify() try block
+        # (e.g. during argument parsing or final printing).
+        print("\nInterrupted (Ctrl+C).", file=sys.stderr)
+        sys.exit(130)
