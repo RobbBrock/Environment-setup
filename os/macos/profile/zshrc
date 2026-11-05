@@ -26,7 +26,21 @@ alias l='ls -CF'
 alias ci='code-insiders'
 
 if command -v oh-my-posh >/dev/null 2>&1; then
-  eval "$(oh-my-posh init zsh)"
+  _omp_cfg=""
+  for c in \
+    "$HOME/.config/oh-my-posh/quick-term.omp.json" \
+    "$HOME/.config/oh-my-posh/config.omp.json" \
+    ${ENV_SETUP_ROOT:+"$ENV_SETUP_ROOT/shared/oh-my-posh/quick-term.omp.json"} \
+    "$HOME/.cache/oh-my-posh/themes/quick-term.omp.json"
+  do
+    [ -n "$c" ] && [ -f "$c" ] && _omp_cfg="$c" && break
+  done
+  if [ -n "$_omp_cfg" ]; then
+    eval "$(oh-my-posh init zsh --config "$_omp_cfg")"
+  else
+    eval "$(oh-my-posh init zsh)"
+  fi
+  unset _omp_cfg
 fi
 
 if [ -d "$HOME/.config/environment-setup/overlays" ]; then

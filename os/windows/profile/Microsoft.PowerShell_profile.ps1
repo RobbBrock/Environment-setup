@@ -41,22 +41,42 @@ Repair-SessionPath
 #endregion
 
 #region Oh My Posh
-# Prefer custom theme; fall back to stock if missing.
+# Prefer shared quick-term theme (my-theme.omp.json); fall back to config path / stock.
 # Cache init to a .ps1 and dot-source it — avoids Invoke-Expression + line-stream parse errors
 # (Missing closing '}' on oh-my-posh-core) that break profile load / shell startup.
 # Note: `oh-my-posh init pwsh` — trailing "pwsh" is the shell *name* for OMP, not an exe path.
-$ompTheme = Join-Path $HOME 'OneDrive\Documents\PowerShell\my-theme.omp.json'
-if (-not (Test-Path -LiteralPath $ompTheme)) {
-    $ompTheme = Join-Path $env:POSH_THEMES_PATH 'jandedobbeleer.omp.json'
-}
-$ompInitScript = Join-Path $HOME 'OneDrive\Documents\PowerShell\oh-my-posh.init.ps1'
-if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
+#
+# IMPORTANT (Warp): only load Oh My Posh once per process. Re-running `. $PROFILE` re-hooks the
+# prompt and can make Warp treat the session as a nested shell (commands appear as sub-blocks).
+# After theme/profile changes, open a new tab instead of re-sourcing the profile in Warp.
+$script:OmpThemeCandidates = @(
+    (Join-Path $HOME 'OneDrive\Documents\PowerShell\my-theme.omp.json')
+    (Join-Path $HOME 'Documents\PowerShell\my-theme.omp.json')
+    (Join-Path $HOME '.config\oh-my-posh\quick-term.omp.json')
+    (Join-Path $HOME '.config\oh-my-posh\config.omp.json')
+    (Join-Path $env:POSH_THEMES_PATH 'quick-term.omp.json')
+    (Join-Path $env:POSH_THEMES_PATH 'jandedobbeleer.omp.json')
+)
+$ompTheme = $script:OmpThemeCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+$ompDocDir = Join-Path $HOME 'OneDrive\Documents\PowerShell'
+if (-not (Test-Path -LiteralPath $ompDocDir)) { $ompDocDir = Join-Path $HOME 'Documents\PowerShell' }
+$ompInitScript = Join-Path $ompDocDir 'oh-my-posh.init.ps1'
+
+function Initialize-OhMyPoshPrompt {
+    [CmdletBinding()]
+    param(
+        [switch] $ForceRegen
+    )
+    if (-not (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) { return }
+    if ($global:__EnvironmentSetupOmpLoaded -and -not $ForceRegen) { return }
     try {
-        $needsRegen = -not (Test-Path -LiteralPath $ompInitScript)
+        if (-not $ompTheme) { throw 'No oh-my-posh theme file found' }
+        $needsRegen = $ForceRegen -or -not (Test-Path -LiteralPath $ompInitScript)
         if (-not $needsRegen -and (Test-Path -LiteralPath $ompTheme)) {
             $needsRegen = (Get-Item -LiteralPath $ompTheme).LastWriteTimeUtc -gt (Get-Item -LiteralPath $ompInitScript).LastWriteTimeUtc
         }
         if ($needsRegen) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ompInitScript) | Out-Null
             $initText = & oh-my-posh init pwsh --config $ompTheme --print 2>$null | Out-String
             if ([string]::IsNullOrWhiteSpace($initText)) {
                 throw 'oh-my-posh init returned empty script'
@@ -64,11 +84,33 @@ if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
             Set-Content -LiteralPath $ompInitScript -Value $initText -Encoding utf8
         }
         . $ompInitScript
+        $global:__EnvironmentSetupOmpLoaded = $true
+        $env:POSH_CONFIG = $ompTheme
     }
     catch {
         Write-Warning "oh-my-posh init failed: $($_.Exception.Message)"
     }
 }
+
+function Update-OhMyPoshTheme {
+    <#
+    .SYNOPSIS
+      Regenerate the cached Oh My Posh init script from the current theme file.
+    .DESCRIPTION
+      Does not re-bind the prompt in the current Warp session (that causes nested blocks).
+      Open a new tab/pane after running this.
+    #>
+    [CmdletBinding()]
+    param()
+    $global:__EnvironmentSetupOmpLoaded = $false
+    if (Test-Path -LiteralPath $ompInitScript) {
+        Remove-Item -LiteralPath $ompInitScript -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "Oh My Posh init cache cleared (theme: $ompTheme)." -ForegroundColor Cyan
+    Write-Host 'Open a new Warp tab/session to apply. Do not run ". $PROFILE" inside Warp.' -ForegroundColor Yellow
+}
+
+Initialize-OhMyPoshPrompt
 #endregion
 
 #region Modules
