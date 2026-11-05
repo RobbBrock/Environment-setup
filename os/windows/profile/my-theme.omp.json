@@ -1,192 +1,127 @@
 {
   "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
-  "palette": {
-    "black": "#262B44",
-    "blue": "#4B95E9",
-    "green": "#59C9A5",
-    "orange": "#F07623",
-    "red": "#D81E5B",
-    "white": "#E0DEF4",
-    "yellow": "#F3AE35"
-  },
-  "secondary_prompt": {
-    "template": "<p:yellow,transparent>\ue0b6</><,p:yellow> > </><p:yellow,transparent>\ue0b0</> ",
-    "foreground": "p:black",
-    "background": "transparent"
-  },
-  "transient_prompt": {
-    "template": "<p:yellow,transparent>\ue0b6</><,p:yellow> {{ .Folder }} </><p:yellow,transparent>\ue0b0</> ",
-    "foreground": "p:black",
-    "background": "transparent"
-  },
-  "upgrade": {
-    "source": "cdn",
-    "interval": "168h",
-    "auto": false,
-    "notice": false
-  },
-  "console_title_template": "{{ .Shell }} in {{ .Folder }}",
   "blocks": [
     {
-      "type": "prompt",
       "alignment": "left",
+      "newline": true,
       "segments": [
         {
-          "leading_diamond": "\ue0b6",
-          "trailing_diamond": "\ue0b0",
-          "template": " \uf0e7 ADMIN ",
-          "foreground": "p:white",
-          "background": "p:red",
-          "type": "root",
-          "style": "diamond"
-        },
-        {
-          "leading_diamond": "\ue0b6",
-          "trailing_diamond": "\ue0b0",
-          "template": " {{ if .SSHSession }}\ueba9 {{ end }}{{ .UserName }} ",
-          "foreground": "p:black",
-          "background": "p:yellow",
-          "type": "session",
-          "style": "diamond"
-        },
-        {
+          "background": "#d75f00",
+          "foreground": "#f2f3f8",
           "properties": {
-            "style": "folder"
+            "alpine": "\uf300",
+            "arch": "\uf303",
+            "centos": "\uf304",
+            "debian": "\uf306",
+            "elementary": "\uf309",
+            "fedora": "\uf30a",
+            "gentoo": "\uf30d",
+            "linux": "\ue712",
+            "macos": "\ue711",
+            "manjaro": "\uf312",
+            "mint": "\uf30f",
+            "opensuse": "\uf314",
+            "raspbian": "\uf315",
+            "ubuntu": "\uf31c",
+            "windows": "\ue70f"
           },
-          "template": " \uea83 {{ path .Path .Location }} ",
-          "foreground": "p:white",
-          "powerline_symbol": "\ue0b0",
-          "background": "p:orange",
-          "type": "path",
-          "style": "powerline"
+          "style": "diamond",
+          "leading_diamond": "\u256d\u2500\ue0b2",
+          "template": " {{ .Icon }} ",
+          "type": "os"
         },
         {
+          "background": "#e4e4e4",
+          "foreground": "#4e4e4e",
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "template": " {{ .UserName }} ",
+          "type": "session"
+        },
+        {
+          "background": "#0087af",
+          "foreground": "#f2f3f8",
+          "properties": {
+            "style": "agnoster_short",
+            "max_depth": 3,
+            "folder_icon": "\u2026",
+            "folder_separator_icon": " <transparent>\ue0b1</> "
+          },
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "template": " {{ .Path }} ",
+          "type": "path"
+        },
+        {
+          "background": "#378504",
+          "foreground": "#f2f3f8",
+          "background_templates": [
+            "{{ if or (.Working.Changed) (.Staging.Changed) }}#a97400{{ end }}",
+            "{{ if and (gt .Ahead 0) (gt .Behind 0) }}#54433a{{ end }}",
+            "{{ if gt .Ahead 0 }}#744d89{{ end }}",
+            "{{ if gt .Behind 0 }}#744d89{{ end }}"
+          ],
           "properties": {
             "branch_template": "{{ trunc 25 .Branch }}",
             "fetch_status": true,
-            "fetch_upstream_icon": true
+            "branch_icon": "\uf418 ",
+            "branch_identical_icon": "\uf444",
+            "branch_gone_icon": "\ueab8"
           },
-          "template": " {{ if .UpstreamURL }}{{ url .UpstreamIcon .UpstreamURL }} {{ end }}{{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf044 {{ .Working.String }}{{ end }}{{ if .Staging.Changed }} \uf046 {{ .Staging.String }}{{ end }} ",
-          "foreground": "p:black",
-          "powerline_symbol": "\ue0b0",
-          "background": "p:green",
-          "type": "git",
-          "style": "powerline",
-          "foreground_templates": [
-            "{{ if or (.Working.Changed) (.Staging.Changed) }}p:black{{ end }}",
-            "{{ if and (gt .Ahead 0) (gt .Behind 0) }}p:white{{ end }}",
-            "{{ if gt .Ahead 0 }}p:white{{ end }}"
-          ],
-          "background_templates": [
-            "{{ if or (.Working.Changed) (.Staging.Changed) }}p:yellow{{ end }}",
-            "{{ if and (gt .Ahead 0) (gt .Behind 0) }}p:red{{ end }}",
-            "{{ if gt .Ahead 0 }}#49416D{{ end }}",
-            "{{ if gt .Behind 0 }}#7A306C{{ end }}"
-          ]
-        },
-        {
-          "properties": {
-            "always_enabled": true
-          },
-          "leading_diamond": "<transparent,background>\ue0b0</>",
-          "trailing_diamond": "\ue0b4",
-          "template": " {{ if gt .Code 0 }}\uf00d{{ else }}\uf00c{{ end }} ",
-          "foreground": "p:white",
-          "background": "p:blue",
-          "type": "status",
           "style": "diamond",
-          "background_templates": [
-            "{{ if gt .Code 0 }}p:red{{ end }}"
-          ]
+          "leading_diamond": "<transparent,background>\ue0b0</>",
+          "template": " {{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} <transparent>\ue0b1</> <#121318>\uf044 {{ .Working.String }}</>{{ end }}{{ if .Staging.Changed }} <transparent>\ue0b1</> <#121318>\uf046 {{ .Staging.String }}</>{{ end }}{{ if gt .StashCount 0 }} <transparent>\ue0b1</> <#121318>\ueb4b {{ .StashCount }}</>{{ end }} ",
+          "trailing_diamond": "\ue0b0",
+          "type": "git"
         }
-      ]
+      ],
+      "type": "prompt"
     },
     {
-      "type": "rprompt",
+      "alignment": "right",
       "segments": [
         {
+          "background": "#e4e4e4",
+          "foreground": "#585858",
           "properties": {
-            "display_mode": "files",
-            "fetch_package_manager": false,
-            "home_enabled": false
+            "style": "austin",
+            "always_enabled": true
           },
-          "template": "\ue718 ",
-          "foreground": "p:green",
-          "background": "transparent",
-          "type": "node",
-          "style": "plain"
+          "invert_powerline": true,
+          "style": "powerline",
+          "powerline_symbol": "\ue0b2",
+          "template": " \ueba2 {{ .FormattedMs }} ",
+          "type": "executiontime"
         },
         {
+          "background": "#d75f00",
+          "foreground": "#f2f3f8",
           "properties": {
-            "fetch_version": false
+            "time_format": "15:04:05"
           },
-          "template": "\ue626 ",
-          "foreground": "p:blue",
-          "background": "transparent",
-          "type": "go",
-          "style": "plain"
-        },
-        {
-          "properties": {
-            "display_mode": "files",
-            "fetch_version": false,
-            "fetch_virtual_env": false
-          },
-          "template": "\ue235 ",
-          "foreground": "p:yellow",
-          "background": "transparent",
-          "type": "python",
-          "style": "plain"
-        },
-        {
-          "template": "in <p:blue><b>{{ .Name }}</b></> ",
-          "foreground": "p:white",
-          "background": "transparent",
-          "type": "shell",
-          "style": "plain"
-        },
-        {
-          "template": "at <p:blue><b>{{ .CurrentDate | date \"15:04:05\" }}</b></>",
-          "foreground": "p:white",
-          "background": "transparent",
-          "type": "time",
-          "style": "plain"
+          "invert_powerline": true,
+          "style": "diamond",
+          "template": " \uf073 {{ .CurrentDate | date .Format }} ",
+          "trailing_diamond": "\ue0b0",
+          "type": "time"
         }
-      ]
-    }
-  ],
-  "tooltips": [
-    {
-      "properties": {
-        "display_default": true
-      },
-      "leading_diamond": "\ue0b0",
-      "trailing_diamond": "\ue0b4",
-      "template": " \ue7ad {{ .Profile }}{{ if .Region }}@{{ .Region }}{{ end }} ",
-      "foreground": "p:white",
-      "background": "p:orange",
-      "type": "aws",
-      "style": "diamond",
-      "tips": [
-        "aws"
-      ]
+      ],
+      "type": "prompt"
     },
     {
-      "properties": {
-        "display_default": true
-      },
-      "leading_diamond": "\ue0b0",
-      "trailing_diamond": "\ue0b4",
-      "template": " \uebd8 {{ .Name }} ",
-      "foreground": "p:white",
-      "background": "p:blue",
-      "type": "az",
-      "style": "diamond",
-      "tips": [
-        "az"
-      ]
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "foreground": "#d75f00",
+          "style": "plain",
+          "template": "\u2570\u2500 {{ if .Root }}#{{else}}${{end}}",
+          "type": "text"
+        }
+      ],
+      "type": "prompt"
     }
   ],
-  "version": 3,
-  "final_space": true
+  "final_space": true,
+  "version": 3
 }

@@ -65,4 +65,14 @@ if [ -d "${REPO_ROOT}/shared/bin" ]; then
   done
 fi
 
-echo "Done. Open a new terminal or: source ~/.zshrc"
+# Oh My Posh shared quick-term theme (same prompt on macOS / Linux / Windows)
+if [[ -f "${REPO_ROOT}/shared/oh-my-posh/quick-term.omp.json" ]]; then
+  mkdir -p "${HOME}/.config/oh-my-posh"
+  cp -a "${REPO_ROOT}/shared/oh-my-posh/quick-term.omp.json" \
+    "${HOME}/.config/oh-my-posh/quick-term.omp.json"
+  cp -a "${REPO_ROOT}/shared/oh-my-posh/quick-term.omp.json" \
+    "${HOME}/.config/oh-my-posh/config.omp.json"
+  echo "  oh-my-posh theme -> ~/.config/oh-my-posh/quick-term.omp.json"
+fi
+
+echo "Done. Open a new terminal (preferred) or: source ~/.zshrc"

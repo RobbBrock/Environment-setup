@@ -88,7 +88,18 @@ New-Item -ItemType Directory -Force -Path $envCfg | Out-Null
 "ENV_SETUP_ROOT=$Root" | Set-Content -Path (Join-Path $envCfg 'env.ps1') -Encoding utf8
 Write-Host "  wrote env.ps1 (ENV_SETUP_ROOT)" -ForegroundColor Green
 
+# Shared Oh My Posh theme (quick-term) — keep profile theme + config path in sync
+$sharedOmp = Join-Path $Root 'shared\oh-my-posh\quick-term.omp.json'
+if (Test-Path -LiteralPath $sharedOmp) {
+    $ompCfgDir = Join-Path $HOME '.config\oh-my-posh'
+    New-Item -ItemType Directory -Force -Path $ompCfgDir | Out-Null
+    Copy-Item $sharedOmp (Join-Path $ompCfgDir 'quick-term.omp.json') -Force
+    Copy-Item $sharedOmp (Join-Path $ompCfgDir 'config.omp.json') -Force
+    Copy-Item $sharedOmp (Join-Path $PsDoc 'my-theme.omp.json') -Force
+    Write-Host "  oh-my-posh quick-term theme" -ForegroundColor Green
+}
+
 Write-Host ""
-Write-Host "Done. Open a new pwsh session to load profiles." -ForegroundColor Cyan
+Write-Host "Done. Open a new pwsh session to load profiles (do not re-source `$PROFILE inside Warp)." -ForegroundColor Cyan
 Write-Host "Optional: copy secrets.env.example to secrets.env and fill values." -ForegroundColor DarkGray
 Write-Host "Third-party tools (install separately): uv, oh-my-posh, gh, git, python, scoop/winget packages." -ForegroundColor DarkGray
