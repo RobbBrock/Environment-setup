@@ -33,7 +33,7 @@ chmod +x setup.sh os/*/setup.sh shared/bin/* scripts/*.sh 2>/dev/null || true
 ./setup.sh
 ```
 
-Then open a **new** terminal (or `source ~/.bashrc` / new `pwsh`).
+Then open a **new** terminal tab/window so Oh My Posh and profiles load cleanly (see [Oh My Posh](#oh-my-posh-unified-prompt) — prefer a new session over re-sourcing inside Warp).
 
 ### Optional secrets
 
@@ -52,6 +52,7 @@ Environment-setup/
   scripts/                 # drift checks
   shared/
     bin/                   # portable helpers (download-zscout, …)
+    oh-my-posh/            # shared quick-term theme (all OSes)
     update/                # uv / python / gem / dotnet modules for Unix updaters
     secrets.env.example
   os/
@@ -60,6 +61,97 @@ Environment-setup/
     macos/
     raspberry-pi/
 ```
+
+## Oh My Posh (unified prompt)
+
+All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubuntu, macOS, and Raspberry Pi show the same two-line prompt (OS icon · user · path · git · duration/time, then `$`).
+
+### Canonical theme
+
+| Item | Path |
+|------|------|
+| Source of truth | [`shared/oh-my-posh/quick-term.omp.json`](shared/oh-my-posh/quick-term.omp.json) |
+| Windows profile copy | `os/windows/profile/my-theme.omp.json` (kept in sync with shared) |
+
+OS icons come from the theme’s `os` segment (Windows / macOS / Linux / Ubuntu / Raspbian, etc.).
+
+### What setup installs
+
+Each `os/*/setup` copies the shared theme to:
+
+- `~/.config/oh-my-posh/quick-term.omp.json` (preferred)
+- `~/.config/oh-my-posh/config.omp.json` (legacy path some machines already used)
+
+**Windows** also writes:
+
+- `%USERPROFILE%\OneDrive\Documents\PowerShell\my-theme.omp.json`  
+  (or `Documents\PowerShell\…` if OneDrive is absent)
+
+Install **oh-my-posh itself** separately (winget / Homebrew / curl installer). See each `os/*/TOOLS.md`.
+
+### How shells load the theme
+
+Profiles try configs in this order, then fall back to bare `oh-my-posh init`:
+
+1. `~/.config/oh-my-posh/quick-term.omp.json`
+2. `~/.config/oh-my-posh/config.omp.json`
+3. `$ENV_SETUP_ROOT/shared/oh-my-posh/quick-term.omp.json` (when `env.sh` / setup set `ENV_SETUP_ROOT`)
+4. `~/.cache/oh-my-posh/themes/quick-term.omp.json` (stock cache, if present)
+
+| Shell | Profile |
+|-------|---------|
+| PowerShell 7 | `os/windows/profile/Microsoft.PowerShell_profile.ps1` → live `Microsoft.PowerShell_profile.ps1` |
+| bash (Ubuntu/WSL/Pi/macOS) | `os/*/profile/bashrc` → `~/.bashrc` |
+| zsh (macOS) | `os/macos/profile/zshrc` → `~/.zshrc` |
+
+**Windows note:** the profile caches `oh-my-posh init pwsh` to `oh-my-posh.init.ps1` next to the theme and loads Oh My Posh **once per process** (`$global:__EnvironmentSetupOmpLoaded`). That avoids Warp treating a mid-session re-init as a nested shell.
+
+### Apply after clone or theme edits
+
+1. Run the OS setup script (or copy the shared JSON into the paths above).
+2. Open a **new** terminal tab/window.
+
+**Warp (especially PowerShell):** do **not** rely on `. $PROFILE` / `source ~/.bashrc` inside an existing Warp session to refresh the prompt. Re-sourcing can nest blocks. Prefer a new tab.
+
+Windows helper after updating the theme file only:
+
+```powershell
+Update-OhMyPoshTheme   # clears init cache; then open a new tab
+```
+
+### Manual deploy (already-set-up host)
+
+```bash
+# Unix — from repo root
+mkdir -p ~/.config/oh-my-posh
+cp -f shared/oh-my-posh/quick-term.omp.json ~/.config/oh-my-posh/quick-term.omp.json
+cp -f shared/oh-my-posh/quick-term.omp.json ~/.config/oh-my-posh/config.omp.json
+# refresh profile from the matching os/*/profile/* if needed, then new terminal
+```
+
+```powershell
+# Windows — from repo root
+$theme = Join-Path (Get-Location) 'shared\oh-my-posh\quick-term.omp.json'
+$psDoc = Join-Path $HOME 'OneDrive\Documents\PowerShell'
+New-Item -ItemType Directory -Force -Path (Join-Path $HOME '.config\oh-my-posh') | Out-Null
+Copy-Item $theme (Join-Path $HOME '.config\oh-my-posh\quick-term.omp.json') -Force
+Copy-Item $theme (Join-Path $psDoc 'my-theme.omp.json') -Force
+Update-OhMyPoshTheme   # if profile already loaded in another session; still open a new tab
+```
+
+### Sanity check
+
+```bash
+oh-my-posh print primary --config ~/.config/oh-my-posh/quick-term.omp.json --plain
+```
+
+```powershell
+oh-my-posh print primary --config "$HOME\OneDrive\Documents\PowerShell\my-theme.omp.json" --plain
+```
+
+You should see the quick-term structure; the first segment’s glyph is the host OS icon.
+
+More detail: [`shared/oh-my-posh/README.md`](shared/oh-my-posh/README.md).
 
 ## update-packages
 
@@ -93,6 +185,7 @@ Details: [macOS Homebrew management](docs/macos-brew-management.md), [os/macos/T
 ## What gets installed
 
 - Shell startup files (existing files backed up unless forced)
+- Shared Oh My Posh **quick-term** theme → `~/.config/oh-my-posh/` (Windows also `my-theme.omp.json`)
 - Custom scripts → `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`)
 - User PATH entry for `~/.local/bin` (Windows setup)
 - `~/.config/environment-setup/` (secrets example, `env.sh` / `env.ps1`, overlays)
@@ -116,6 +209,7 @@ Install separately (see each `os/*/TOOLS.md`):
 | [Raspberry Pi baseline](docs/raspberry-pi-baseline.md) | APT-first Pi updater |
 | [Parity matrix](docs/parity-matrix.md) | Feature matrix across OSes |
 | [update-packages resolution](docs/update-packages-resolution.md) | pip/gem false-FAIL root cause and fix |
+| [Oh My Posh shared theme](shared/oh-my-posh/README.md) | Unified quick-term prompt across OSes |
 
 ## Canonical clone location (this PC)
 
