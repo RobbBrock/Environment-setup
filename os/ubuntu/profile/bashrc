@@ -53,6 +53,12 @@ fi
 alias ll='ls -alF'
 alias la='ls -A'
 alias l='ls -CF'
+# eza (modern ls) — parity with Windows pwsh: e / ea / et
+if command -v eza >/dev/null 2>&1; then
+  alias e='eza'
+  alias ea='eza -l -h -a --git --icons=always'
+  alias et='eza -l -h -T --git --icons=always'
+fi
 alias ci='code-insiders'
 alias zs='cd ~/GitHub/Bulzi-Org/zSCOUT'
 alias bat='batcat'

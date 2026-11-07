@@ -5,3 +5,4 @@ os/*/profile/bash_profile text eol=lf
 os/*/profile/profile text eol=lf
 shared/oh-my-posh/*.json text eol=lf
 os/windows/profile/*.omp.json text eol=lf
+shared/bin/* text eol=lf

@@ -7,6 +7,7 @@
 | uv | `brew install uv` or astral installer |
 | oh-my-posh | `brew install jandedobbeleer/oh-my-posh/oh-my-posh` |
 | Node | `brew install node` |
+| eza | `brew install eza` — aliases `e` / `ea` / `et` in zsh/bash profiles |
 
 ## Homebrew update commands (after setup)
 

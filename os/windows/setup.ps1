@@ -99,7 +99,23 @@ if (Test-Path -LiteralPath $sharedOmp) {
     Write-Host "  oh-my-posh quick-term theme" -ForegroundColor Green
 }
 
+# eza (modern ls) for e / ea / et aliases in PowerShell profile
+if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        Write-Host "  ensuring eza via winget..." -ForegroundColor Cyan
+        try {
+            winget install --id eza-community.eza -e --accept-package-agreements --accept-source-agreements --disable-interactivity
+        } catch {
+            Write-Host "  note: winget install eza failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "  note: install eza with: winget install eza-community.eza" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "  eza already installed" -ForegroundColor DarkGray
+}
+
 Write-Host ""
 Write-Host "Done. Open a new pwsh session to load profiles (do not re-source `$PROFILE inside Warp)." -ForegroundColor Cyan
 Write-Host "Optional: copy secrets.env.example to secrets.env and fill values." -ForegroundColor DarkGray
-Write-Host "Third-party tools (install separately): uv, oh-my-posh, gh, git, python, scoop/winget packages." -ForegroundColor DarkGray
+Write-Host "Third-party tools (install separately): uv, oh-my-posh, gh, git, python, scoop/winget packages, eza." -ForegroundColor DarkGray
