@@ -52,7 +52,7 @@ Environment-setup/
   scripts/                 # drift checks
   shared/
     bin/                   # portable helpers (download-zscout, …)
-    oh-my-posh/            # shared quick-term theme (all OSes)
+    oh-my-posh/            # quick-term theme + root/sudo init helpers
     update/                # uv / python / gem / dotnet modules for Unix updaters
     secrets.env.example
   os/
@@ -64,7 +64,11 @@ Environment-setup/
 
 ## Oh My Posh (unified prompt)
 
-All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubuntu, macOS, and Raspberry Pi show the same two-line prompt (OS icon · user · path · git · duration/time, then `$`).
+All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubuntu, macOS, and Raspberry Pi show the same two-line prompt:
+
+**OS icon · [Elevated] · user · path · git** · (right: duration · clock), then `$` / `#`.
+
+The **Elevated** chip is an Oh My Posh `root` segment between the OS icon and username. It appears only when the session is elevated (Windows admin) or root (Linux/macOS `sudo -s` / uid 0).
 
 ### Canonical theme
 
@@ -72,6 +76,8 @@ All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubunt
 |------|------|
 | Source of truth | [`shared/oh-my-posh/quick-term.omp.json`](shared/oh-my-posh/quick-term.omp.json) |
 | Windows profile copy | `os/windows/profile/my-theme.omp.json` (kept in sync with shared) |
+| Interactive init (user + root) | [`shared/oh-my-posh/init-interactive.sh`](shared/oh-my-posh/init-interactive.sh) |
+| Root/`sudo -s` installer | [`shared/oh-my-posh/install-root-prompt.sh`](shared/oh-my-posh/install-root-prompt.sh) |
 
 OS icons come from the theme’s `os` segment (Windows / macOS / Linux / Ubuntu / Raspbian, etc.).
 
@@ -87,16 +93,23 @@ Each `os/*/setup` copies the shared theme to:
 - `%USERPROFILE%\OneDrive\Documents\PowerShell\my-theme.omp.json`  
   (or `Documents\PowerShell\…` if OneDrive is absent)
 
+**Unix setups** also try to run `install-root-prompt.sh` with `sudo` so **`sudo -s` keeps Oh My Posh** (see below).
+
 Install **oh-my-posh itself** separately (winget / Homebrew / curl installer). See each `os/*/TOOLS.md`.
 
 ### How shells load the theme
 
-Profiles try configs in this order, then fall back to bare `oh-my-posh init`:
+User profiles prefer the shared init script when present:
+
+`/usr/local/share/environment-setup/oh-my-posh-init-interactive.sh`
+
+Otherwise they search configs in this order, then fall back to bare `oh-my-posh init`:
 
 1. `~/.config/oh-my-posh/quick-term.omp.json`
 2. `~/.config/oh-my-posh/config.omp.json`
 3. `$ENV_SETUP_ROOT/shared/oh-my-posh/quick-term.omp.json` (when `env.sh` / setup set `ENV_SETUP_ROOT`)
-4. `~/.cache/oh-my-posh/themes/quick-term.omp.json` (stock cache, if present)
+4. `/etc/oh-my-posh/quick-term.omp.json` (system copy for root)
+5. `~/.cache/oh-my-posh/themes/quick-term.omp.json` (stock cache, if present)
 
 | Shell | Profile |
 |-------|---------|
@@ -105,6 +118,33 @@ Profiles try configs in this order, then fall back to bare `oh-my-posh init`:
 | zsh (macOS) | `os/macos/profile/zshrc` → `~/.zshrc` |
 
 **Windows note:** the profile caches `oh-my-posh init pwsh` to `oh-my-posh.init.ps1` next to the theme and loads Oh My Posh **once per process** (`$global:__EnvironmentSetupOmpLoaded`). That avoids Warp treating a mid-session re-init as a nested shell.
+
+### Root shells and `sudo -s`
+
+`sudo -s` starts a shell as **root** with root’s home (`/root` or macOS `/var/root`). It does **not** load your user `~/.bashrc` / `~/.zshrc`, so without extra wiring you get a stock `#` prompt and never see **Elevated**.
+
+`install-root-prompt.sh` (run by Unix setup when passwordless sudo works, or manually) installs:
+
+- Shared init → `/usr/local/share/environment-setup/oh-my-posh-init-interactive.sh`
+- Symlink → `/usr/local/bin/oh-my-posh` (if needed)
+- Theme → `/root/.config/oh-my-posh/` and `/etc/oh-my-posh/`
+- Snippets in `/root/.bashrc`, `/etc/bash.bashrc`, `/etc/profile.d/zz-environment-setup-omp.sh`
+- On macOS also `/etc/zshrc` and `/var/root/.zshrc`
+
+```bash
+# From repo root (needs sudo)
+sudo ./shared/oh-my-posh/install-root-prompt.sh
+
+# Verify
+sudo -s
+# expect quick-term + Elevated between OS icon and name; id -u → 0
+```
+
+Non-interactive check:
+
+```bash
+sudo bash --noprofile -i -c 'oh-my-posh print primary --config /root/.config/oh-my-posh/quick-term.omp.json --plain' | grep Elevated
+```
 
 ### Apply after clone or theme edits
 
@@ -186,6 +226,7 @@ Details: [macOS Homebrew management](docs/macos-brew-management.md), [os/macos/T
 
 - Shell startup files (existing files backed up unless forced)
 - Shared Oh My Posh **quick-term** theme → `~/.config/oh-my-posh/` (Windows also `my-theme.omp.json`)
+- Optional root/`sudo -s` Oh My Posh wiring via `install-root-prompt.sh`
 - Custom scripts → `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`)
 - User PATH entry for `~/.local/bin` (Windows setup)
 - `~/.config/environment-setup/` (secrets example, `env.sh` / `env.ps1`, overlays)

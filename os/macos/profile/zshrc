@@ -25,7 +25,11 @@ alias la='ls -A'
 alias l='ls -CF'
 alias ci='code-insiders'
 
-if command -v oh-my-posh >/dev/null 2>&1; then
+# Oh My Posh (shared init works for user and root/sudo -s)
+if [ -f /usr/local/share/environment-setup/oh-my-posh-init-interactive.sh ]; then
+  # shellcheck disable=SC1091
+  . /usr/local/share/environment-setup/oh-my-posh-init-interactive.sh
+elif [ -z "${ENVIRONMENT_SETUP_OMP_LOADED:-}" ] && command -v oh-my-posh >/dev/null 2>&1; then
   _omp_cfg=""
   for c in \
     "$HOME/.config/oh-my-posh/quick-term.omp.json" \
@@ -40,6 +44,7 @@ if command -v oh-my-posh >/dev/null 2>&1; then
   else
     eval "$(oh-my-posh init zsh)"
   fi
+  ENVIRONMENT_SETUP_OMP_LOADED=1
   unset _omp_cfg
 fi
 
