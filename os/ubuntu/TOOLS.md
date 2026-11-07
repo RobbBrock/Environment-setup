@@ -7,3 +7,4 @@
 | oh-my-posh | https://ohmyposh.dev |
 | Node | NodeSource or nvm |
 | python3-pip / venv | `sudo apt install python3-pip python3-venv` |
+| eza | `sudo apt install eza` (or setup.sh ensure step) — aliases `e` / `ea` / `et` |

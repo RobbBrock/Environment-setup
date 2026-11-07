@@ -5,3 +5,4 @@
 | gh | apt or official deb |
 | uv | optional |
 | VS Code CLI | opt-in `UPDATE_VSCODE_CLI=1 update-packages` |
+| eza | `sudo apt install eza` when packaged (Debian 13+ / Ubuntu 24.04+) — aliases `e` / `ea` / `et` |

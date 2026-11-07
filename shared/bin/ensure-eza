@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Ensure eza is installed (modern ls). Best-effort; never fails the caller hard.
+# Used by os/*/setup.sh so new machines get e / ea / et aliases working.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+if need eza; then
+  echo "  eza already installed: $(command -v eza)"
+  exit 0
+fi
+
+echo "  ensuring eza..."
+
+if need brew; then
+  if brew install eza; then
+    echo "  eza installed via Homebrew"
+    exit 0
+  fi
+  echo "  note: brew install eza failed" >&2
+  exit 1
+fi
+
+if need apt-get; then
+  if need sudo && sudo -n true 2>/dev/null; then
+    if sudo -n apt-get update -qq && sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y eza; then
+      echo "  eza installed via apt"
+      exit 0
+    fi
+  elif need sudo; then
+    echo "  note: install eza with: sudo apt-get install -y eza" >&2
+    exit 1
+  fi
+fi
+
+if need cargo; then
+  if cargo install eza; then
+    echo "  eza installed via cargo"
+    exit 0
+  fi
+fi
+
+echo "  note: eza not installed automatically; see os/*/TOOLS.md" >&2
+exit 1

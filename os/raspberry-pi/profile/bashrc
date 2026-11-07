@@ -30,6 +30,12 @@ fi
 alias ll='ls -alF'
 alias la='ls -A'
 alias l='ls -CF'
+# eza (modern ls) — parity with Windows pwsh: e / ea / et
+if command -v eza >/dev/null 2>&1; then
+  alias e='eza'
+  alias ea='eza -l -h -a --git --icons=always'
+  alias et='eza -l -h -T --git --icons=always'
+fi
 
 _path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) PATH="$1${PATH:+:$PATH}" ;; esac; }
 _path_prepend "$HOME/.local/bin"

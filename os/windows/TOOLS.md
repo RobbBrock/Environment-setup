@@ -13,6 +13,7 @@ Not stored in git (too large / upstream-managed). Install on a new PC as needed:
 | Scoop | https://scoop.sh |
 | Node.js | Winget / nodesource |
 | SimplySerial | `scoop install extras/simplyserial` (used by `zscout-serial`) |
+| eza | Winget `eza-community.eza` — aliases `e` / `ea` / `et` in profile |
 
 After install, re-run `windows\setup.ps1` if needed and open a new `pwsh` window.
 

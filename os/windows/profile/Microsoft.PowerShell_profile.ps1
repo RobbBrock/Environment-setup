@@ -423,6 +423,23 @@ try { `$remaining = @(Get-ChildItem -LiteralPath `$root -Force -ErrorAction Stop
 Set-Alias la DirA
 Set-Alias ll DirA
 Set-Alias l  Get-ChildItem
+Set-Alias e  eza
+# Set-Alias cannot pass fixed args; use functions for eza presets.
+function ea {
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    # --icons needs an explicit WHEN so paths are not parsed as the value
+    & eza -l -h -a --git --icons=always @RemainingArguments
+}
+function et {
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    & eza -l -h -T --git --icons=always @RemainingArguments
+}
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
 Set-Alias path ShowPath

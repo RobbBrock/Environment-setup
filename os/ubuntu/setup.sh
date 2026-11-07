@@ -114,6 +114,13 @@ if [[ -f "${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh" ]]; then
   fi
 fi
 
+# eza (modern ls) for e / ea / et aliases in bashrc
+if [[ -x "${HOME}/.local/bin/ensure-eza" ]]; then
+  "${HOME}/.local/bin/ensure-eza" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-eza" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-eza" || true
+fi
+
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
-echo "Third-party tools: uv, oh-my-posh, gh, node/npm — install separately as needed."
+echo "Third-party tools: uv, oh-my-posh, gh, node/npm, eza — install separately as needed."
