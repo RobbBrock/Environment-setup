@@ -31,6 +31,14 @@
           "type": "os"
         },
         {
+          "type": "root",
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "foreground": "#f2f3f8",
+          "background": "#c50f1f",
+          "template": " \uf0e7 Elevated "
+        },
+        {
           "background": "#e4e4e4",
           "foreground": "#4e4e4e",
           "style": "powerline",
