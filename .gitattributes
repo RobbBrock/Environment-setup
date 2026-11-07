@@ -1,8 +1,20 @@
+# Force LF for Unix shell content so WSL/Linux/macOS never see CRLF.
 *.sh text eol=lf
+shared/update/* text eol=lf
+shared/bin/* text eol=lf
+shared/oh-my-posh/*.sh text eol=lf
+shared/oh-my-posh/*.json text eol=lf
+os/ubuntu/bin/* text eol=lf
+os/macos/bin/* text eol=lf
+os/raspberry-pi/bin/* text eol=lf
 os/*/profile/bashrc text eol=lf
 os/*/profile/zshrc text eol=lf
 os/*/profile/bash_profile text eol=lf
 os/*/profile/profile text eol=lf
-shared/oh-my-posh/*.json text eol=lf
+os/*/profile/overlays/*.sh text eol=lf
 os/windows/profile/*.omp.json text eol=lf
-shared/bin/* text eol=lf
+
+# Windows scripts keep CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf

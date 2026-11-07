@@ -50,6 +50,15 @@ system python3: skip global pip upgrades (PEP 668 externally-managed). Use uv/pi
 
 Only lines like `FAIL <name> (...)` should produce a non-zero exit code.
 
+## 2026-11-07 WSL follow-up
+
+Additional failures seen on WSL after the summary/SKIP work:
+
+1. **CRLF in shared loaders** — `shared/update/load-all.sh` (and `dotnet.sh`) had Windows CRLF line endings. Bash then failed with `syntax error near unexpected token $\'do\r\'` and never ran uv/pipx/cargo/.NET modules. Fixed by converting those scripts to LF and expanding `.gitattributes` so `shared/update/*` and Unix `os/*/bin/*` stay LF on checkout.
+2. **Warp apt `NO_PUBKEY 5AC01A19A09FA9A6`** — Warp rotated its Linux signing subkey. `os/ubuntu/bin/update-packages` (and the Pi updater) now refresh `https://releases.warp.dev/linux/keys/warp.asc` into the common keyring paths when a Warp apt source is configured, before `apt-get update`.
+
+After pulling, re-run Ubuntu/WSL setup (or copy `os/ubuntu/bin/update-packages` to `~/.local/bin/update-packages`) so the installed command picks up the key refresh.
+
 ## Related docs
 
 - [macos-baseline.md](macos-baseline.md)

@@ -8,8 +8,30 @@ RESULTS=(); record() { RESULTS+=("$1|$2"); }
 echo_section() { echo ""; echo "=========================================="; echo " $1"; echo "=========================================="; }
 need() { command -v "$1" >/dev/null 2>&1; }
 
+refresh_warp_apt_key() {
+  local has_warp=0 path tmp asc
+  for path in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [ -f "$path" ] || continue
+    if grep -Eqs 'releases\.warp\.dev|warpdotdev' "$path" 2>/dev/null; then has_warp=1; break; fi
+  done
+  [ "$has_warp" -eq 1 ] || return 0
+  if ! need curl && ! need wget; then return 0; fi
+  echo "  Refreshing Warp apt signing key"
+  tmp="$(mktemp -d 2>/dev/null || echo /tmp/warp-apt-key.$$)"; mkdir -p "$tmp" 2>/dev/null || true
+  asc="$tmp/warp.asc"
+  if need curl; then curl -fsSL "https://releases.warp.dev/linux/keys/warp.asc" -o "$asc" || { rm -rf "$tmp" 2>/dev/null || true; return 1; }
+  else wget -qO "$asc" "https://releases.warp.dev/linux/keys/warp.asc" || { rm -rf "$tmp" 2>/dev/null || true; return 1; }; fi
+  if [ -d /etc/apt/keyrings ] || grep -REqs 'signed-by=.*/apt/keyrings/warp' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
+    sudo mkdir -p /etc/apt/keyrings
+    gpg --dearmor <"$asc" | sudo tee /etc/apt/keyrings/warpdotdev.gpg >/dev/null && sudo chmod 644 /etc/apt/keyrings/warpdotdev.gpg || true
+  fi
+  gpg --dearmor <"$asc" | sudo tee /etc/apt/trusted.gpg.d/warpdotdev.gpg >/dev/null && sudo chmod 644 /etc/apt/trusted.gpg.d/warpdotdev.gpg || true
+  rm -rf "$tmp" 2>/dev/null || true
+}
+
 if need apt-get; then
   echo_section "Updating APT packages"
+  refresh_warp_apt_key || true
   if sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y && sudo apt-get autoremove -y; then record APT OK; else record APT FAILED; fi
 fi
 if need snap; then echo_section "Snap"; sudo snap refresh && record Snap OK || record Snap FAILED; else echo "snap not found; skipping"; fi

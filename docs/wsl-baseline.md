@@ -49,7 +49,9 @@ uv pip install ...
 
 Repo source: `os/ubuntu/bin/update-packages` (installed to `~/.local/bin/update-packages`).
 
-Covers apt, optional snap, user-level npm, arch-aware VS Code CLIs, Copilot CLI, Grok Build, plus shared modules (`shared/update/`) for uv/pipx/cargo when present.
+Covers apt (including a Warp apt signing-key refresh when that repo is configured), optional snap, user-level npm, arch-aware VS Code CLIs, Copilot CLI, Grok Build, plus shared modules (`shared/update/`) for uv/pipx/cargo/.NET when present.
+
+Unix scripts in this repo must stay **LF**. CRLF checkouts break `shared/update/load-all.sh` under bash (`$do\r` syntax errors). `.gitattributes` forces LF for `shared/update/*` and `os/ubuntu/bin/*`.
 
 After a run that notices a newer npm major, upgrade with:
 
