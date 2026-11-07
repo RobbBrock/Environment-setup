@@ -102,6 +102,18 @@ if [[ -f "${REPO_ROOT}/shared/oh-my-posh/quick-term.omp.json" ]]; then
   echo "  oh-my-posh theme -> ~/.config/oh-my-posh/quick-term.omp.json"
 fi
 
+# Oh My Posh for root / sudo -s (needs passwordless or interactive sudo)
+if [[ -f "${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh" ]]; then
+  chmod +x "${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh" || true
+  if sudo -n true 2>/dev/null; then
+    sudo -n "${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh" \
+      "${REPO_ROOT}/shared/oh-my-posh/init-interactive.sh"
+  else
+    echo "  note: run with sudo to enable Oh My Posh after 'sudo -s':"
+    echo "    sudo ${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh"
+  fi
+fi
+
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
 echo "Third-party tools: uv, oh-my-posh, gh, node/npm — install separately as needed."
