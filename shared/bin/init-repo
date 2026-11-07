@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Cross-platform entry: prefer pwsh init-repo.ps1 from Environment-setup.
+set -euo pipefail
+
+resolve_ps1() {
+  local candidates=()
+  if [[ -n "${ENV_SETUP_ROOT:-}" ]]; then
+    candidates+=("${ENV_SETUP_ROOT}/shared/bin/init-repo.ps1")
+  fi
+  candidates+=("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/init-repo.ps1")
+  candidates+=("/mnt/s/GitHub/RobbBrock/Environment-setup/shared/bin/init-repo.ps1")
+  candidates+=("$HOME/GitHub/RobbBrock/Environment-setup/shared/bin/init-repo.ps1")
+  local c
+  for c in "${candidates[@]}"; do
+    if [[ -f "$c" ]]; then
+      printf '%s\n' "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PS1_PATH="$(resolve_ps1)" || {
+  echo "init-repo: cannot find init-repo.ps1 (set ENV_SETUP_ROOT)" >&2
+  exit 1
+}
+
+if command -v pwsh >/dev/null 2>&1; then
+  exec pwsh -NoLogo -NoProfile -File "$PS1_PATH" "$@"
+elif command -v powershell.exe >/dev/null 2>&1; then
+  exec powershell.exe -NoLogo -NoProfile -File "$PS1_PATH" "$@"
+else
+  echo "init-repo: need pwsh or powershell.exe to run $PS1_PATH" >&2
+  exit 1
+fi
