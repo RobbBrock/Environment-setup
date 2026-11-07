@@ -48,10 +48,14 @@ cp shared/secrets.env.example ~/.config/environment-setup/secrets.env
 ```text
 Environment-setup/
   setup.ps1 / setup.sh     # auto-detect OS → os/<platform>/setup
+  AGENTS.md                # Warp/project agent rules (branch + PR required)
+  .agents/skills/          # project skills (git-pr-workflow, init-repo)
+  .github/agent-identities.yml
   docs/                    # baselines, parity, incident notes
   scripts/                 # drift checks
   shared/
-    bin/                   # portable helpers (download-zscout, …)
+    bin/                   # portable helpers (init-repo, download-zscout, …)
+    agent-bootstrap/       # templates for init-repo
     oh-my-posh/            # quick-term theme + root/sudo init helpers
     update/                # uv / python / gem / dotnet modules for Unix updaters
     secrets.env.example
@@ -60,7 +64,23 @@ Environment-setup/
     ubuntu/                # setup.sh, profile/ (+ WSL overlays), bin/
     macos/
     raspberry-pi/
+  worktrees/               # git worktrees for parallel agents (contents gitignored)
 ```
+
+## Agents and new repos
+
+Project rules live in [`AGENTS.md`](AGENTS.md) (Warp `/init` / project rules). **Do not push feature work straight to `main`** — use a branch or `worktrees/` worktree and open a PR.
+
+### `init-repo` — scaffold a greenfield repo
+
+After setup, `init-repo` is on `~/.local/bin`. It writes `AGENTS.md`, identities, the PR-workflow skill, and optionally Spec Kit + Awesome Copilot **before** app code:
+
+```powershell
+init-repo MyApp -Owner RobbBrock -Private -SpecKit -AwesomeCopilot
+init-repo -Here -Force -SpecKit   # current directory
+```
+
+Details: [`shared/agent-bootstrap/README.md`](shared/agent-bootstrap/README.md).
 
 ## Oh My Posh (unified prompt)
 

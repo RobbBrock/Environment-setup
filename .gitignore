@@ -12,3 +12,7 @@ _wsl_stage/
 !windows/bin/*.cmd
 .vscode/
 .idea/
+
+# Parallel agent worktrees (see AGENTS.md)
+worktrees/*
+!worktrees/.gitkeep

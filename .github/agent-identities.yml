@@ -1,0 +1,38 @@
+# Machine-readable agent identity policy for Environment-setup.
+# Secrets live outside git: ~/.config/environment-setup/github-identities.env
+# See Warp Drive notebook "GitHub-Setup" and AGENTS.md.
+version: 1
+
+coding:
+  github_user: RobbBrock-Warp
+  token_env: GH_CODING_TOKEN
+  git:
+    user_name: RobbBrock-Warp
+    # Prefer the bot's noreply address (update id if needed):
+    user_email: RobbBrock-Warp@users.noreply.github.com
+
+billing:
+  github_user: RobbBrock
+  token_env: GH_BILLING_TOKEN
+  copilot_cloud_agent: true
+  sandboxes: true
+  approve_prs: true
+  merge_prs: true
+
+rules:
+  never_use_coding_token_for:
+    - copilot_cloud_agent
+    - copilot_agent_tasks_api
+    - copilot_sandbox
+  never_use_billing_token_for:
+    - git_commit
+    - git_push
+    - pr_create
+  pr:
+    author_must_be: coding.github_user
+    reviewer_or_merger_must_be: billing.github_user
+  git:
+    default_branch: main
+    require_pull_request: true
+    allow_direct_push_to_default: false
+    worktrees_dir: worktrees

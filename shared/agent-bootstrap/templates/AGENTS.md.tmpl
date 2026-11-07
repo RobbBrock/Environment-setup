@@ -1,0 +1,61 @@
+# {{PROJECT_NAME}} — Agent Rules
+
+## Working directory
+
+Canonical clone:
+
+```text
+{{REPO_PATH}}
+```
+
+- Prefer the shell documented in the README for this project.
+- Never clone a fresh copy when this path already exists.
+
+## Git / PR workflow (required)
+
+**Do not commit or push directly to `main`.** All changes ship through a branch or worktree and a pull request.
+
+1. `git fetch origin` — start from `origin/main`.
+2. Create a branch: `git checkout -b feature/<short-name> origin/main`  
+   Or a worktree under `worktrees/`:
+   ```text
+   git worktree add worktrees/<short-name> -b feature/<short-name> origin/main
+   ```
+3. Implement and validate (build/test/lint per README).
+4. Commit with a conventional message. **No** `Co-Authored-By` agent trailers.
+5. Push the **feature branch** only.
+6. Open a PR to `main` (`gh pr create`).
+7. Self-review (`gh pr diff`).
+8. Notify the requester with the PR URL.
+9. Merge after approval (billing/human identity when dual-login is configured).
+10. Clean up worktrees/branches.
+
+### Forbidden
+
+- Direct pushes to `main` for feature work
+- Committing secrets or real tokens
+- Agent Co-Authored-By trailers
+
+## Identities
+
+See `.github/agent-identities.yml`.
+
+| Role | Purpose |
+|------|---------|
+| Coding (`GH_CODING_USER` / default bot) | branches, commits, push, open PRs |
+| Billing (`GH_BILLING_USER`) | approve/merge, Copilot cloud agent, sandboxes |
+
+Tokens: `~/.config/environment-setup/github-identities.env` (never commit).
+
+## Skills
+
+| Skill | Purpose |
+|-------|---------|
+| `git-pr-workflow` | Branch/worktree/PR checklist |
+
+{{SPECKIT_SECTION}}
+{{AWESOME_SECTION}}
+
+## Warp
+
+After clone, index the repo in Warp (`/index` or first-open flow). This file is the project rules source (`AGENTS.md`, all caps).

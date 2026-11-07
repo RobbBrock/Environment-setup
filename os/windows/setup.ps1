@@ -65,6 +65,15 @@ Get-ChildItem $BinSrc -File | ForEach-Object {
     Write-Host "  bin $($_.Name)" -ForegroundColor Green
 }
 
+# Shared portable commands (init-repo, ensure-eza helpers, …)
+$SharedBin = Join-Path $Root 'shared\bin'
+if (Test-Path -LiteralPath $SharedBin) {
+    Get-ChildItem $SharedBin -File | ForEach-Object {
+        Copy-Item $_.FullName (Join-Path $LocalBin $_.Name) -Force
+        Write-Host "  shared-bin $($_.Name)" -ForegroundColor Green
+    }
+}
+
 # Secrets example
 $secExample = Join-Path $Root 'shared\secrets.env.example'
 $secDest = Join-Path $HOME '.config\environment-setup\secrets.env.example'

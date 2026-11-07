@@ -1,0 +1,36 @@
+# Machine-readable agent identity policy.
+# Secrets: ~/.config/environment-setup/github-identities.env (never commit).
+version: 1
+
+coding:
+  github_user: {{CODING_USER}}
+  token_env: GH_CODING_TOKEN
+  git:
+    user_name: {{CODING_USER}}
+    user_email: {{CODING_EMAIL}}
+
+billing:
+  github_user: {{BILLING_USER}}
+  token_env: GH_BILLING_TOKEN
+  copilot_cloud_agent: true
+  sandboxes: true
+  approve_prs: true
+  merge_prs: true
+
+rules:
+  never_use_coding_token_for:
+    - copilot_cloud_agent
+    - copilot_agent_tasks_api
+    - copilot_sandbox
+  never_use_billing_token_for:
+    - git_commit
+    - git_push
+    - pr_create
+  pr:
+    author_must_be: coding.github_user
+    reviewer_or_merger_must_be: billing.github_user
+  git:
+    default_branch: main
+    require_pull_request: true
+    allow_direct_push_to_default: false
+    worktrees_dir: worktrees

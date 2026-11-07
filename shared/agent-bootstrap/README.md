@@ -1,0 +1,74 @@
+# Agent repo bootstrap
+
+Templates and the **`init-repo`** command prepare a **new** git repository with:
+
+- `AGENTS.md` — project rules (branch / worktree / PR required)
+- `.github/agent-identities.yml` — coding vs billing identity policy
+- `.agents/skills/git-pr-workflow/` — reusable PR workflow skill
+- `worktrees/` — reserved for parallel agent worktrees
+- Optional **Spec Kit** (`specify init`)
+- Optional **Awesome Copilot** skills (`gh skill install github/awesome-copilot …`)
+
+## Install the command
+
+Run Environment-setup setup so `init-repo` lands on `~/.local/bin`:
+
+```powershell
+.\setup.ps1
+# Unix: ./setup.sh
+```
+
+## Usage
+
+```powershell
+# New private repo under S:\GitHub\RobbBrock\MyApp (when that tree exists)
+init-repo MyApp -Owner RobbBrock -Private -SpecKit -AwesomeCopilot
+
+# Current empty folder
+init-repo -Here -Force -SpecKit
+
+# Local only
+init-repo Scratch -NoRemote
+
+# All awesome-copilot skills (large)
+init-repo Demo -AwesomeCopilotAll
+```
+
+```bash
+init-repo MyApp --Owner RobbBrock --Private --SpecKit --AwesomeCopilot
+```
+
+PowerShell-style switches work when invoked via `pwsh -File init-repo.ps1`.  
+The bash/`cmd` wrappers forward arguments to the same script.
+
+### Prerequisites
+
+| Feature | Tool |
+|---------|------|
+| Always | `git` |
+| GitHub remote | `gh` authenticated |
+| `-SpecKit` | `specify` (`uv tool install specify-cli`) |
+| `-AwesomeCopilot` | `gh skill` (GitHub CLI **≥ 2.90**) |
+
+### Identity env (optional)
+
+```text
+# ~/.config/environment-setup/github-identities.env
+GH_CODING_USER=RobbBrock-Warp
+GH_CODING_EMAIL=…@users.noreply.github.com
+GH_BILLING_USER=RobbBrock
+GH_CODING_TOKEN=…
+GH_BILLING_TOKEN=…
+GH_DEFAULT_OWNER=RobbBrock
+```
+
+## After bootstrap
+
+1. `cd` into the project.
+2. In Warp: `/index` or `/init` so the codebase is indexed and `AGENTS.md` is active.
+3. Implement features on **branches/worktrees + PRs**, not direct `main` commits (except the initial scaffold push `init-repo` may perform once).
+
+## Relation to Warp `/init`
+
+Warp `/init` indexes the repo and generates/links `AGENTS.md`.  
+`init-repo` **pre-seeds** the same contract (and more) so agents have rules **before** any app code exists, and so greenfield repos match Environment-setup / zSCOUT-style policy without relying on a manual slash command.

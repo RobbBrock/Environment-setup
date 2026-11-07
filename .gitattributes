@@ -18,3 +18,8 @@ os/windows/profile/*.omp.json text eol=lf
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+AGENTS.md text eol=lf
+.agents/** text eol=lf
+shared/agent-bootstrap/** text eol=lf
+
