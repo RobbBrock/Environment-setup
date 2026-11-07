@@ -4,6 +4,15 @@
 .DESCRIPTION
   Creates (or prepares) a repo with AGENTS.md, .github/agent-identities.yml,
   git-pr-workflow skill, worktrees/ layout, and optional Spec Kit + Awesome Copilot.
+
+  Local path rules:
+  - Name only (MyApp) → S:\GitHub\<Owner>\MyApp if that folder exists, else .\MyApp under cwd
+  - -Parent <dir> forces the parent for name-only creates
+  - Full path → that path; -Here → current directory
+  - Default Owner: RobbBrock (or env GH_DEFAULT_OWNER); default remote: private
+
+  Help: run with no args, --help, -Help, or -h for the full usage text.
+  (PowerShell -? shows this comment-based help.)
 .PARAMETER Path
   Project name or absolute/relative path. Ignored when -Here is set.
 .PARAMETER Owner
