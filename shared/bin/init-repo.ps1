@@ -32,10 +32,14 @@
   Optional GitHub repo description.
 .PARAMETER Parent
   Parent directory for new projects (default: S:\GitHub\<Owner> if present, else cwd).
+.PARAMETER Help
+  Show usage (also: -h, -?, --help, or run with no arguments).
 .EXAMPLE
   init-repo MyApp -Owner RobbBrock -Private -SpecKit -AwesomeCopilot
 .EXAMPLE
   init-repo -Here -Force -SpecKit
+.EXAMPLE
+  init-repo --help
 #>
 [CmdletBinding()]
 param(
@@ -55,11 +59,73 @@ param(
     [switch] $Here,
     [switch] $Force,
     [string] $Description = '',
-    [string] $Parent
+    [string] $Parent,
+
+    [Alias('h')]
+    [switch] $Help,
+
+    # Captures --help / -? and similar when not bound as switches
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]] $RemainingArgs
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+function Show-InitRepoUsage {
+    $ownerDefault = if ($env:GH_DEFAULT_OWNER) { $env:GH_DEFAULT_OWNER } else { 'RobbBrock' }
+    $ownerRoot = "S:\GitHub\$ownerDefault"
+    $defaultParent = if (Test-Path -LiteralPath $ownerRoot) { $ownerRoot } else { (Get-Location).Path }
+
+    Write-Host @"
+init-repo — scaffold a new git repo with agent rules before application code
+
+USAGE
+  init-repo <NameOrPath> [options]
+  init-repo -Here [options]
+  init-repo --help | -Help | -h | -?
+
+WHERE THE LOCAL REPO IS CREATED
+  Name only (e.g. MyApp)
+    → <Parent>\MyApp
+    Parent default:  $defaultParent
+      (uses S:\GitHub\<Owner> when that folder exists; else the current directory)
+  Full or relative path (e.g. D:\Code\MyApp or .\MyApp)
+    → that path
+  -Here
+    → current directory (no new folder)
+
+  -Owner only changes GitHub owner/org and the default Parent root
+    (default Owner: $ownerDefault, override with env GH_DEFAULT_OWNER).
+  -Parent <dir> forces the parent for name-only creates.
+
+OPTIONS
+  -Owner <login|org>     GitHub owner (default: $ownerDefault)
+  -Private / -Public     Remote visibility (default: private)
+  -Parent <dir>          Parent directory for name-only creates
+  -Here                  Initialize the current directory
+  -Force                 Overwrite existing template files
+  -NoRemote              Skip gh repo create / push
+  -Description <text>    GitHub repo description
+  -SpecKit               Run specify init --here (Spec Kit)
+  -SpecKitIntegration    specify --integration (default: copilot)
+  -AwesomeCopilot        Install curated github/awesome-copilot skills
+  -AwesomeCopilotAll     Install all awesome-copilot skills
+  -AwesomeCopilotSkills  Explicit skill name list
+  -Help, -h, --help      Show this help
+
+EXAMPLES
+  init-repo MyApp -Owner RobbBrock -Private -SpecKit -AwesomeCopilot
+  init-repo MyApp -Parent D:\Code -NoRemote
+  init-repo S:\GitHub\Bulzi-Org\NewService -SpecKit
+  init-repo -Here -Force -SpecKit
+  init-repo --help
+
+DOCS
+  shared/agent-bootstrap/README.md  (Environment-setup repo)
+  Get-Help init-repo.ps1 -Full
+"@
+}
 
 function Write-Step([string] $Message) {
     Write-Host "  $Message" -ForegroundColor Green
@@ -69,6 +135,23 @@ function Write-Note([string] $Message) {
 }
 function Write-Warn2([string] $Message) {
     Write-Host "  $Message" -ForegroundColor Yellow
+}
+
+$helpTokens = @('--help', '-help', '-h', '-?', '/?', 'help', '/help')
+$wantHelp = $Help
+if ($RemainingArgs) {
+    foreach ($a in $RemainingArgs) {
+        if ($helpTokens -contains $a -or $helpTokens -contains $a.ToLowerInvariant()) {
+            $wantHelp = $true
+            break
+        }
+    }
+}
+if ($wantHelp -or (-not $Here -and [string]::IsNullOrWhiteSpace($Path))) {
+    Show-InitRepoUsage
+    if ($wantHelp) { exit 0 }
+    # bare init-repo with no name: show help and non-zero so scripts can detect missing args
+    exit 2
 }
 
 function Get-TemplateRoot {
@@ -124,9 +207,7 @@ if ($Here) {
     $RepoPath = (Get-Location).Path
     $ProjectName = Split-Path -Leaf $RepoPath
 } else {
-    if (-not $Path) {
-        throw "Provide a project name/path, or use -Here."
-    }
+    # Path is guaranteed non-empty by the usage gate above
     if ([System.IO.Path]::IsPathRooted($Path) -or $Path -match '[\\/]') {
         $RepoPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
         $ProjectName = Split-Path -Leaf $RepoPath
