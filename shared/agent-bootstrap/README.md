@@ -21,25 +21,56 @@ Run Environment-setup setup so `init-repo` lands on `~/.local/bin`:
 ## Usage
 
 ```powershell
+init-repo              # prints usage (where repos are created + options)
+init-repo --help       # same (also -Help, -h, -?)
+
 # New private repo under S:\GitHub\RobbBrock\MyApp (when that tree exists)
 init-repo MyApp -Owner RobbBrock -Private -SpecKit -AwesomeCopilot
 
-# Current empty folder
-init-repo -Here -Force -SpecKit
+# Current directory (equivalent forms)
+init-repo -Here
+init-repo .            # only when "." is the first argument after init-repo
 
-# Local only
+# Local only (new repo)
 init-repo Scratch -NoRemote
+
+# Existing repo: add missing agent files, no commit/push
+init-repo -Here
+init-repo . -Commit    # also commit; still no push unless -Remote
 
 # All awesome-copilot skills (large)
 init-repo Demo -AwesomeCopilotAll
 ```
 
 ```bash
+init-repo --help
 init-repo MyApp --Owner RobbBrock --Private --SpecKit --AwesomeCopilot
+init-repo .
 ```
 
 PowerShell-style switches work when invoked via `pwsh -File init-repo.ps1`.  
 The bash/`cmd` wrappers forward arguments to the same script.
+
+### Where the local folder is created
+
+| Invocation | Local path |
+|------------|------------|
+| `init-repo MyApp` | `S:\GitHub\<Owner>\MyApp` if that owner root exists; else `.\MyApp` under cwd |
+| `init-repo MyApp -Parent D:\Code` | `D:\Code\MyApp` |
+| `init-repo D:\Code\MyApp` | that path |
+| `init-repo -Here` or `init-repo .` | current directory (`.` only if it is the **first** arg) |
+
+Default `-Owner` is `RobbBrock` (or `GH_DEFAULT_OWNER`). New remotes are private unless `-Public`.
+
+### New vs existing git repo
+
+| | **New** (init-repo runs `git init`) | **Existing** (`.git` present) |
+|--|-------------------------------------|-------------------------------|
+| Templates | Write; `-Force` overwrites | Write **missing** only; `-Force` overwrites |
+| Dirty tree | n/a | **Refused** unless `-Force` |
+| Commit | Yes (if changes) | Only with `-Commit` |
+| Remote create/push | Yes unless `-NoRemote` | Only with `-Remote` (never auto-`gh repo create` if origin missing) |
+| `-SpecKit` | Allowed | Requires `-Force` |
 
 ### Prerequisites
 

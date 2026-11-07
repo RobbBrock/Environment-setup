@@ -76,6 +76,8 @@ Project rules live in [`AGENTS.md`](AGENTS.md) (Warp `/init` / project rules). *
 After setup, `init-repo` is on `~/.local/bin`. It writes `AGENTS.md`, identities, the PR-workflow skill, and optionally Spec Kit + Awesome Copilot **before** app code:
 
 ```powershell
+init-repo              # usage: path defaults + options
+init-repo --help
 init-repo MyApp -Owner RobbBrock -Private -SpecKit -AwesomeCopilot
 init-repo -Here -Force -SpecKit   # current directory
 ```
