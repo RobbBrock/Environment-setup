@@ -18,3 +18,18 @@ Not stored in git (too large / upstream-managed). Install on a new PC as needed:
 After install, re-run `windows\setup.ps1` if needed and open a new `pwsh` window.
 
 See also: [docs/application-control-and-tooling.md](../docs/application-control-and-tooling.md).
+
+## Warp + Cursor Agent MCP (optional)
+
+Bridge Warp Agent to the Cursor Agent CLI via a local MCP server (`cursor-agent`).
+
+- Doc: [`docs/tooling/warp-cursor-agent-mcp.md`](../../docs/tooling/warp-cursor-agent-mcp.md)
+- Install script: `os/windows/bin/Install-WarpCursorAgentMcp.ps1`
+
+```powershell
+pwsh -File .\os\windows\bin\Install-WarpCursorAgentMcp.ps1
+```
+
+Requires Node.js, Cursor CLI (`cursor-agent login`), and a Warp restart after install. Use forward-slash paths in MCP JSON on Windows.
+
+After setup installs scripts into `~\.local\bin`, you can also run `Install-WarpCursorAgentMcp.ps1` from PATH if that directory is on PATH.

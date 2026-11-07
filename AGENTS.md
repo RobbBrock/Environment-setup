@@ -81,3 +81,7 @@ Templates: [`shared/agent-bootstrap/`](shared/agent-bootstrap/).
 ## Warp `/init`
 
 This `AGENTS.md` is the project rules file Warp `/init` would generate/link. Keep it in sync when workflow policy changes. After clone, ensure the folder is indexed (Warp Settings → Code → Indexing, or `/index`).
+
+## Warp + Cursor Agent MCP (Windows)
+
+To expose Cursor Agent CLI tools to Warp Agent, run `os/windows/bin/Install-WarpCursorAgentMcp.ps1` and see `docs/tooling/warp-cursor-agent-mcp.md`. Do not commit live `~/.warp/.mcp.json` or secrets.
