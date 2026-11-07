@@ -13,32 +13,62 @@ Theme file: **`quick-term.omp.json`** (Oh My Posh “quick-term” layout).
 
 ## Layout (what you should see)
 
-1. **Line 1 (left):** OS icon · username · shortened path · git status  
+1. **Line 1 (left):** OS icon · **Elevated** (only if root/admin) · username · shortened path · git status  
 2. **Line 1 (right):** command duration · clock  
 3. **Line 2:** `╰─ $` (or `#` when root)
 
-The OS segment picks an icon from the host (e.g. Windows, Apple, Ubuntu, Raspbian).
+Segment order in the theme JSON: `os`, `root`, `session`, `path`, `git`.
+
+- **OS** — host glyph (Windows, Apple, Ubuntu, Raspbian, …)
+- **Elevated** — Oh My Posh `root` segment (` Elevated`), only when elevated/uid 0
+- Second line uses `#` vs `$` from the text segment’s `{{ if .Root }}` check
+
+## Files in this directory
+
+| File | Role |
+|------|------|
+| `quick-term.omp.json` | Shared theme (source of truth) |
+| `init-interactive.sh` | Portable interactive init (user **and** root) |
+| `install-root-prompt.sh` | Installs init into system/root rc files so `sudo -s` keeps OMP |
+| `README.md` | This doc |
 
 ## Install paths
 
-OS setup scripts copy this file to:
+OS setup scripts copy the theme to:
 
 | Path | Role |
 |------|------|
 | `~/.config/oh-my-posh/quick-term.omp.json` | Preferred config |
 | `~/.config/oh-my-posh/config.omp.json` | Legacy alias (same content) |
 | Windows: `…/Documents/PowerShell/my-theme.omp.json` | PowerShell profile primary path |
+| `/etc/oh-my-posh/quick-term.omp.json` | System copy (after root installer) |
+| `/root/.config/oh-my-posh/…` | Root home copy (after root installer) |
 
 `os/windows/profile/my-theme.omp.json` in git should match this shared file.
 
 ## Profile load order
 
-Shell profiles search:
+1. If present: `/usr/local/share/environment-setup/oh-my-posh-init-interactive.sh` (from `install-root-prompt.sh`)
+2. Else profiles search:
+   1. `~/.config/oh-my-posh/quick-term.omp.json`
+   2. `~/.config/oh-my-posh/config.omp.json`
+   3. `$ENV_SETUP_ROOT/shared/oh-my-posh/quick-term.omp.json`
+   4. `/etc/oh-my-posh/quick-term.omp.json`
+   5. `~/.cache/oh-my-posh/themes/quick-term.omp.json`
 
-1. `~/.config/oh-my-posh/quick-term.omp.json`
-2. `~/.config/oh-my-posh/config.omp.json`
-3. `$ENV_SETUP_ROOT/shared/oh-my-posh/quick-term.omp.json`
-4. `~/.cache/oh-my-posh/themes/quick-term.omp.json`
+## Root / `sudo -s`
+
+`sudo -s` does not load the invoking user’s rc file. Without the root installer you get a stock root prompt and never see **Elevated**.
+
+```bash
+# From repo root
+sudo ./shared/oh-my-posh/install-root-prompt.sh
+
+sudo -s
+# quick-term + Elevated; id -u → 0
+```
+
+Unix `os/*/setup.sh` runs this automatically when `sudo -n` works.
 
 ## Editing the theme
 
@@ -59,7 +89,15 @@ Do not refresh PowerShell via `. $PROFILE` inside Warp after Oh My Posh changes.
 ## Verify
 
 ```bash
+# Normal user (no Elevated text)
 oh-my-posh print primary --config ~/.config/oh-my-posh/quick-term.omp.json --plain
+
+# Root / elevated (should include Elevated)
+sudo oh-my-posh print primary --config /root/.config/oh-my-posh/quick-term.omp.json --plain
+# or after install-root-prompt.sh:
+sudo bash --noprofile -i -c 'oh-my-posh print primary --config /root/.config/oh-my-posh/quick-term.omp.json --plain' | grep Elevated
 ```
+
+Windows: open an **Administrator** PowerShell tab to see **Elevated**.
 
 Root README: [Oh My Posh (unified prompt)](../../README.md#oh-my-posh-unified-prompt).
