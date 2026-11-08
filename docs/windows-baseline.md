@@ -11,6 +11,7 @@ Primary shell: **PowerShell 7** (`pwsh`) at `C:\Users\robb_`.
 | pip | CMD shims in `Scripts\` → `python -m pip` (see application-control doc) |
 | uv | `C:\Users\robb_\.local\bin\uv.exe` (and shims) |
 | Scoop / Winget | Used by `update-packages` |
+| GitHub CLI (`gh`) | `C:\Program Files\GitHub CLI\gh.exe` — ensured by `os/windows/setup.ps1` / `Ensure-GitHubCli.ps1` |
 | npm (global) | Updated via npm section of `update-packages` |
 | User bin scripts | `C:\Users\robb_\.local\bin\` |
 

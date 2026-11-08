@@ -2,7 +2,7 @@
 | Tool | Install |
 |------|---------|
 | build-essential | `sudo apt install build-essential` |
-| gh | https://cli.github.com/ or apt |
+| gh | https://cli.github.com/ or apt — also **ensured by setup** via `shared/bin/ensure-gh` |
 | uv | https://docs.astral.sh/uv/ |
 | oh-my-posh | https://ohmyposh.dev |
 | Node | NodeSource or nvm |

@@ -8,7 +8,7 @@ Not stored in git (too large / upstream-managed). Install on a new PC as needed:
 | PowerShell 7 | Winget `Microsoft.PowerShell` |
 | uv | `irm https://astral.sh/uv/install.ps1 \| iex` |
 | oh-my-posh | Winget `JanDeDobbeleer.OhMyPosh` |
-| GitHub CLI | Winget `GitHub.cli` |
+| GitHub CLI (`gh`) | Winget `GitHub.cli` — **also ensured by setup** via `Ensure-GitHubCli.ps1` (install + user PATH) |
 | Python 3.x | python.org or Winget |
 | Scoop | https://scoop.sh |
 | Node.js | Winget / nodesource |
@@ -16,6 +16,15 @@ Not stored in git (too large / upstream-managed). Install on a new PC as needed:
 | eza | Winget `eza-community.eza` — aliases `e` / `ea` / `et` in profile |
 
 After install, re-run `windows\setup.ps1` if needed and open a new `pwsh` window.
+
+### Repair GitHub CLI only
+
+```powershell
+# From repo or after setup (script is copied to ~/.local/bin)
+pwsh -File .\os\windows\bin\Ensure-GitHubCli.ps1 -Soft
+# or
+Ensure-GitHubCli.ps1 -Soft
+```
 
 See also: [docs/application-control-and-tooling.md](../docs/application-control-and-tooling.md).
 

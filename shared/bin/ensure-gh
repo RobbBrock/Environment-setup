@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Ensure GitHub CLI (gh) is installed and on PATH. Best-effort; never fails the caller hard
+# when invoked with `|| true` from os/*/setup.sh.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+# Prefer user-local bin early (matches Environment-setup layout)
+if [[ -d "${HOME}/.local/bin" ]]; then
+  case ":${PATH}:" in
+    *":${HOME}/.local/bin:"*) ;;
+    *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+  esac
+fi
+
+if need gh; then
+  echo "  gh already installed: $(command -v gh)"
+  exit 0
+fi
+
+echo "  ensuring GitHub CLI (gh)..."
+
+if need brew; then
+  if brew install gh; then
+    echo "  gh installed via Homebrew: $(command -v gh)"
+    exit 0
+  fi
+  echo "  note: brew install gh failed" >&2
+fi
+
+# Official Debian/Ubuntu package (when the distro ships it)
+if need apt-get; then
+  if need sudo && sudo -n true 2>/dev/null; then
+    if sudo -n apt-get update -qq \
+      && sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y gh; then
+      if need gh; then
+        echo "  gh installed via apt: $(command -v gh)"
+        exit 0
+      fi
+    fi
+  elif need sudo; then
+    echo "  note: install gh with: sudo apt-get install -y gh" >&2
+    echo "        (or see https://github.com/cli/cli#installation)" >&2
+    exit 1
+  fi
+fi
+
+# Generic Linux: official install script (may need sudo for system install)
+if [[ "$(uname -s 2>/dev/null)" == "Linux" ]] && need curl; then
+  if need sudo && sudo -n true 2>/dev/null; then
+    if curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+      | sudo -n dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg 2>/dev/null; then
+      echo "deb [arch=$(dpkg --print-architecture 2>/dev/null || echo amd64) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        | sudo -n tee /etc/apt/sources.list.d/github-cli.list >/dev/null 2>&1 || true
+      if sudo -n apt-get update -qq \
+        && sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y gh; then
+        if need gh; then
+          echo "  gh installed via GitHub apt repo: $(command -v gh)"
+          exit 0
+        fi
+      fi
+    fi
+  fi
+fi
+
+echo "  note: gh not installed automatically; see os/*/TOOLS.md or https://cli.github.com/" >&2
+exit 1

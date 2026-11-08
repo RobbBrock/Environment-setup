@@ -94,4 +94,11 @@ elif [[ -x "${REPO_ROOT}/shared/bin/ensure-eza" ]]; then
   "${REPO_ROOT}/shared/bin/ensure-eza" || true
 fi
 
+# GitHub CLI (gh) for PR workflow
+if [[ -x "${HOME}/.local/bin/ensure-gh" ]]; then
+  "${HOME}/.local/bin/ensure-gh" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-gh" || true
+fi
+
 echo "Done. Open a new terminal (preferred) or: source ~/.zshrc"

@@ -121,6 +121,13 @@ elif [[ -x "${REPO_ROOT}/shared/bin/ensure-eza" ]]; then
   "${REPO_ROOT}/shared/bin/ensure-eza" || true
 fi
 
+# GitHub CLI (gh) for PR workflow
+if [[ -x "${HOME}/.local/bin/ensure-gh" ]]; then
+  "${HOME}/.local/bin/ensure-gh" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-gh" || true
+fi
+
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
-echo "Third-party tools: uv, oh-my-posh, gh, node/npm, eza — install separately as needed."
+echo "Third-party tools: uv, oh-my-posh, node/npm — install separately as needed (eza/gh ensured above when possible)."

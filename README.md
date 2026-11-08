@@ -257,9 +257,11 @@ Details: [macOS Homebrew management](docs/macos-brew-management.md), [os/macos/T
 
 Install separately (see each `os/*/TOOLS.md`):
 
-- `uv` / `uvx`, oh-my-posh, GitHub CLI (`gh`)
+- `uv` / `uvx`, oh-my-posh
 - Node/npm, Python, Scoop/Winget/Homebrew packages
 - Claude CLI, Warp/Oz, Copilot CLI, etc.
+
+**GitHub CLI (`gh`)** and **eza** are best-effort installed by OS setup (`Ensure-GitHubCli.ps1` / `ensure-gh`, `ensure-eza`) when package managers allow.
 
 ## Documentation
 
