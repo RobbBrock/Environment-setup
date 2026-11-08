@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Ensure GitHub CLI is authenticated for non-interactive agent use.
+#
+# Order:
+#   1. Already logged in (gh auth status) → setup-git and exit
+#   2. GH_TOKEN / GITHUB_TOKEN from env or secrets.env
+#   3. On WSL: import token from Windows gh.exe (if logged in there)
+#   4. Print one-time login instructions
+#
+# Never prints token values.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+# Prefer user-local bin
+if [[ -d "${HOME}/.local/bin" ]]; then
+  case ":${PATH}:" in
+    *":${HOME}/.local/bin:"*) ;;
+    *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+  esac
+fi
+
+# Load secrets without clobbering already-exported values
+load_secrets() {
+  local f="${HOME}/.config/environment-setup/secrets.env"
+  [[ -f "${f}" ]] || return 0
+  # shellcheck disable=SC1090
+  set -a
+  # shellcheck disable=SC1091
+  . "${f}"
+  set +a
+}
+
+is_wsl() {
+  grep -qi microsoft /proc/version 2>/dev/null || [[ -n "${WSL_DISTRO_NAME:-}" ]]
+}
+
+gh_logged_in() {
+  need gh || return 1
+  gh auth status -h github.com >/dev/null 2>&1
+}
+
+setup_git_helper() {
+  if need gh; then
+    gh auth setup-git -h github.com >/dev/null 2>&1 || gh auth setup-git >/dev/null 2>&1 || true
+  fi
+}
+
+login_with_token() {
+  local token="$1"
+  [[ -n "${token}" ]] || return 1
+  need gh || return 1
+  # Avoid echoing token to logs
+  if printf '%s\n' "${token}" | gh auth login -h github.com --with-token >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
+windows_gh_token() {
+  # Best-effort: reuse Windows gh session from WSL
+  local candidates=(
+    "/mnt/c/Program Files/GitHub CLI/gh.exe"
+    "/mnt/c/Users/${USER}/AppData/Local/Programs/GitHub CLI/gh.exe"
+  )
+  # Common Windows username when WSL user differs
+  local windir
+  windir="$(ls -1 /mnt/c/Users 2>/dev/null | head -n 20 || true)"
+  local u
+  for u in ${windir}; do
+    candidates+=("/mnt/c/Users/${u}/AppData/Local/Programs/GitHub CLI/gh.exe")
+  done
+
+  local exe tok
+  for exe in "${candidates[@]}"; do
+    [[ -f "${exe}" ]] || continue
+    tok="$("${exe}" auth token -h github.com 2>/dev/null || true)"
+    if [[ -n "${tok}" ]]; then
+      printf '%s' "${tok}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if ! need gh; then
+  echo "  note: gh not installed; run ensure-gh first" >&2
+  exit 1
+fi
+
+load_secrets
+
+if gh_logged_in; then
+  echo "  gh already authenticated: $(gh api user -q .login 2>/dev/null || echo ok)"
+  setup_git_helper
+  # Export for child tools that read GITHUB_TOKEN (do not print)
+  if tok="$(gh auth token -h github.com 2>/dev/null || true)"; then
+    if [[ -n "${tok}" ]]; then
+      export GITHUB_TOKEN="${GITHUB_TOKEN:-$tok}"
+      export GH_TOKEN="${GH_TOKEN:-$tok}"
+    fi
+  fi
+  exit 0
+fi
+
+echo "  ensuring gh authentication..."
+
+TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+if [[ -n "${TOKEN}" ]]; then
+  if login_with_token "${TOKEN}"; then
+    echo "  gh authenticated via GH_TOKEN/GITHUB_TOKEN"
+    setup_git_helper
+    exit 0
+  fi
+  echo "  note: GH_TOKEN/GITHUB_TOKEN present but gh auth login --with-token failed" >&2
+fi
+
+if is_wsl; then
+  if wtok="$(windows_gh_token)"; then
+    if login_with_token "${wtok}"; then
+      echo "  gh authenticated by importing Windows gh token (WSL)"
+      setup_git_helper
+      exit 0
+    fi
+    echo "  note: found Windows gh token but WSL login failed" >&2
+  fi
+fi
+
+echo "  note: gh is not logged in. One-time fix (pick one):" >&2
+echo "        gh auth login -h github.com -p https -w" >&2
+echo "        # or put a classic/fine-grained PAT in ~/.config/environment-setup/secrets.env:" >&2
+echo "        #   GH_TOKEN=ghp_..." >&2
+echo "        # then: ensure-gh-auth" >&2
+if is_wsl; then
+  echo "        # WSL tip: log in on Windows gh, then re-run ensure-gh-auth to import the token" >&2
+fi
+exit 1

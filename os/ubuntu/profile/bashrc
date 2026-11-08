@@ -8,11 +8,27 @@ if [ -d "$HOME/.local/bin" ]; then
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac
 fi
 
+# Repo root for shared modules / agents (non-interactive too)
+if [ -f "$HOME/.config/environment-setup/env.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.config/environment-setup/env.sh"
+fi
+
 if [ -f "$HOME/.config/environment-setup/secrets.env" ]; then
   set -a
   # shellcheck disable=SC1091
   . "$HOME/.config/environment-setup/secrets.env"
   set +a
+fi
+
+# Prefer secrets / prior export; else gh keyring when available (never print)
+if [ -z "${GITHUB_TOKEN:-}${GH_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+  _gh_tok="$(gh auth token 2>/dev/null || true)"
+  if [ -n "$_gh_tok" ]; then
+    export GITHUB_TOKEN="${GITHUB_TOKEN:-$_gh_tok}"
+    export GH_TOKEN="${GH_TOKEN:-$_gh_tok}"
+  fi
+  unset _gh_tok
 fi
 
 case $- in *i*) ;; *) return ;; esac
@@ -76,7 +92,7 @@ if ! shopt -oq posix; then
   fi
 fi
 
-export GITHUB_TOKEN="$(gh auth token 2>/dev/null || true)"
+# GITHUB_TOKEN already resolved above for interactive + non-interactive shells
 
 _path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) PATH="$1${PATH:+:$PATH}" ;; esac; }
 _path_append()  { case ":$PATH:" in *":$1:"*) ;; *) PATH="${PATH:+$PATH:}$1" ;; esac; }

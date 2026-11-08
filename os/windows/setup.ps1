@@ -139,8 +139,21 @@ if (Test-Path -LiteralPath $ensureGh) {
     Write-Host "  note: install gh with: winget install --id GitHub.cli -e" -ForegroundColor Yellow
 }
 
+# gh authentication for non-interactive agents
+$ensureGhAuth = Join-Path $LocalBin 'Ensure-GitHubAuth.ps1'
+if (-not (Test-Path -LiteralPath $ensureGhAuth)) {
+    $ensureGhAuth = Join-Path $BinSrc 'Ensure-GitHubAuth.ps1'
+}
+if (Test-Path -LiteralPath $ensureGhAuth) {
+    try {
+        & $ensureGhAuth -Soft
+    } catch {
+        Write-Host "  note: Ensure-GitHubAuth failed: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 Write-Host ""
 Write-Host "Done. Open a new pwsh session to load profiles (do not re-source `$PROFILE inside Warp)." -ForegroundColor Cyan
-Write-Host "Optional: copy secrets.env.example to secrets.env and fill values." -ForegroundColor DarkGray
+Write-Host "Optional: copy secrets.env.example to secrets.env and fill values (GH_TOKEN for agents)." -ForegroundColor DarkGray
 Write-Host "Third-party tools (install separately if missing): uv, oh-my-posh, git, python, scoop/winget packages." -ForegroundColor DarkGray
-Write-Host "Repair helpers on PATH after setup: Ensure-GitHubCli.ps1, ensure-eza, ensure-gh (Unix)." -ForegroundColor DarkGray
+Write-Host "Repair helpers: Ensure-GitHubCli.ps1, Ensure-GitHubAuth.ps1, ensure-eza, ensure-gh, ensure-gh-auth, ensure-agent-sudo." -ForegroundColor DarkGray
