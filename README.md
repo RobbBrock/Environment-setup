@@ -302,6 +302,61 @@ Install separately (see each `os/*/TOOLS.md`):
 
 ```text
 S:\GitHub\RobbBrock\Environment-setup
+# also used as: C:\Repos\GitHub\RobbBrock\Environment-setup
+# WSL path:     /mnt/c/Repos/GitHub/RobbBrock/Environment-setup
 ```
 
 Remote: https://github.com/RobbBrock/Environment-setup
+
+## Verified host baseline (2026-11-08)
+
+Recorded on the primary Windows laptop after PRs [#12](https://github.com/RobbBrock/Environment-setup/pull/12) (`update-packages --help`) and [#13](https://github.com/RobbBrock/Environment-setup/pull/13) (agent sudo + gh auth). Live hosts on this machine: **Windows 11 + WSL2 Ubuntu**. macOS and Raspberry Pi were **static-checked only** (no remote device).
+
+### Live: Windows (PowerShell 7)
+
+| Check | Result |
+|-------|--------|
+| `os/windows/setup.ps1` | OK (profiles backed up/refreshed; `env.ps1` written) |
+| `Ensure-GitHubCli.ps1` / `Ensure-GitHubAuth.ps1` on `~/.local/bin` | OK |
+| `gh auth status` | OK — logged in as **RobbBrock** (scopes include `repo`, `read:org`, `workflow`) |
+| `ENV_SETUP_ROOT` via `~/.config/environment-setup/env.ps1` | OK → `C:\Repos\GitHub\RobbBrock\Environment-setup` |
+
+### Live: WSL2 Ubuntu
+
+| Check | Result |
+|-------|--------|
+| Distro / kernel | Ubuntu **26.04.1 LTS**, WSL2 `6.18.x-microsoft-standard-WSL2` |
+| `os/ubuntu/setup.sh` (from Windows clone via `/mnt/c/...`) | OK |
+| Helpers on `~/.local/bin` | `ensure-agent-sudo`, `ensure-gh-auth`, `ensure-gh`, `update-packages`, … |
+| `ensure-agent-sudo` | OK — mode **nopasswd**; `sudo -n true` works after one interactive install |
+| `ensure-gh-auth` | OK — imported Windows `gh` token; `gh` as **RobbBrock** |
+| `update-packages --help` | OK — prints usage and exits **without** starting APT/sudo |
+| Tooling smoke (fresh login) | eza, gh, oh-my-posh **32.0.0**, uv **0.13.7**, node **v24.22.2**, npm **11.19.1**, python3 **3.14.4**, pip3, unzip, gcc/build-essential |
+| Full `apt` upgrade | OK — 0 remaining upgradable packages after run |
+| Oh My Posh theme + root/`sudo -s` wiring | OK — Elevated segment verified |
+| `ENV_SETUP_ROOT` | OK → `/mnt/c/Repos/GitHub/RobbBrock/Environment-setup` |
+
+### Static only: macOS + Raspberry Pi
+
+| Check | Result |
+|-------|--------|
+| `bash -n os/macos/setup.sh` | OK |
+| `bash -n os/raspberry-pi/setup.sh` | OK |
+| Both setups call `ensure-agent-sudo` + `ensure-gh-auth` | OK |
+| Live install on a Mac / Pi | **Not run** on this host — re-verify there with `./setup.sh` then the agent-auth one-time steps in [docs/agent-auth.md](docs/agent-auth.md) |
+
+### How to re-verify
+
+```powershell
+# Windows
+.\os\windows\setup.ps1
+Ensure-GitHubAuth.ps1 -Soft
+gh auth status
+```
+
+```bash
+# WSL / Ubuntu (use the Windows clone; do not invent a second clone)
+cd /mnt/c/Repos/GitHub/RobbBrock/Environment-setup
+./os/ubuntu/setup.sh
+sudo -n true && ensure-gh-auth && update-packages --help | head
+```
