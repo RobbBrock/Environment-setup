@@ -40,7 +40,28 @@ if command -v eza >/dev/null 2>&1; then
 fi
 alias ci='code-insiders'
 
-_path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) PATH="$1${PATH:+:$PATH}" ;; esac; }
+# Force-prepend so existing PATH entries (e.g. /etc/paths.d/dotnet) lose to ~/.dotnet.
+_path_prepend() {
+  _pp="$1"
+  _pn=""
+  _oifs="$IFS"
+  IFS=:
+  # shellcheck disable=SC2086
+  for _pe in $PATH; do
+    [ -n "$_pe" ] || continue
+    [ "$_pe" = "$_pp" ] && continue
+    _pn="${_pn:+$_pn:}$_pe"
+  done
+  IFS="$_oifs"
+  PATH="$_pp${_pn:+:$_pn}"
+  unset _pp _pn _oifs _pe
+}
+# Prefer user-local .NET over root-owned /usr/local/share/dotnet from /etc/paths.d/dotnet.
+export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+if [ -d "$DOTNET_ROOT" ]; then
+  _path_prepend "$DOTNET_ROOT/tools"
+  _path_prepend "$DOTNET_ROOT"
+fi
 _path_prepend "$HOME/.npm-global/bin"
 _path_prepend "$HOME/.local/bin"
 _path_prepend "$HOME/.grok/bin"
