@@ -124,7 +124,23 @@ if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
     Write-Host "  eza already installed" -ForegroundColor DarkGray
 }
 
+# GitHub CLI (gh) — required for PR workflow / agent identities
+$ensureGh = Join-Path $LocalBin 'Ensure-GitHubCli.ps1'
+if (-not (Test-Path -LiteralPath $ensureGh)) {
+    $ensureGh = Join-Path $BinSrc 'Ensure-GitHubCli.ps1'
+}
+if (Test-Path -LiteralPath $ensureGh) {
+    try {
+        & $ensureGh -Soft
+    } catch {
+        Write-Host "  note: Ensure-GitHubCli failed: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "  note: install gh with: winget install --id GitHub.cli -e" -ForegroundColor Yellow
+}
+
 Write-Host ""
 Write-Host "Done. Open a new pwsh session to load profiles (do not re-source `$PROFILE inside Warp)." -ForegroundColor Cyan
 Write-Host "Optional: copy secrets.env.example to secrets.env and fill values." -ForegroundColor DarkGray
-Write-Host "Third-party tools (install separately): uv, oh-my-posh, gh, git, python, scoop/winget packages, eza." -ForegroundColor DarkGray
+Write-Host "Third-party tools (install separately if missing): uv, oh-my-posh, git, python, scoop/winget packages." -ForegroundColor DarkGray
+Write-Host "Repair helpers on PATH after setup: Ensure-GitHubCli.ps1, ensure-eza, ensure-gh (Unix)." -ForegroundColor DarkGray
