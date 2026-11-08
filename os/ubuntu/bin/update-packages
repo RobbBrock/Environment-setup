@@ -1,6 +1,38 @@
 #!/usr/bin/env bash
 # Ubuntu / WSL package updater
 set -u
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'EOF'
+Usage: update-packages [--help]
+
+Ubuntu / WSL multi-manager updater. Runs package upgrades for managers that
+are installed on this machine; skips the rest.
+
+Options:
+  -h, --help   Show this help and exit (does not upgrade anything)
+
+What this command does
+  1. APT: optional Warp apt key refresh, then apt-get update/upgrade/autoremove
+  2. Snap refresh (when snap is present)
+  3. Global npm packages under ~/.npm-global (when npm is present)
+  4. VS Code stable + Insiders CLIs into ~/.local/vscode-cli
+  5. GitHub Copilot CLI / Grok Build update when those commands exist
+  6. Shared modules (uv/pipx/cargo/...) when ENV_SETUP_ROOT is set
+
+Notes
+  - Requires sudo for APT/Snap sections (and may prompt for a password)
+  - Prefer a real terminal for interactive sudo; --help never needs sudo
+  - ENV_SETUP_ROOT is read from the environment or ~/.config/environment-setup/env.sh
+
+Docs
+  os/ubuntu/TOOLS.md
+  docs/wsl-baseline.md
+  docs/update-packages-resolution.md
+EOF
+  exit 0
+fi
+
 export PATH="$HOME/.local/bin:$PATH"
 VSCODE_CLI_DIR="${VSCODE_CLI_DIR:-$HOME/.local/vscode-cli}"
 mkdir -p "$VSCODE_CLI_DIR" "$HOME/.local/bin"
