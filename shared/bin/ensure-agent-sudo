@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Configure sudo so agents/scripts need at most one interactive auth (or none).
+#
+# Modes (ENV_SETUP_SUDO_MODE):
+#   nopasswd  — passwordless sudo for this user (default on WSL)
+#   timeout   — long credential cache (default elsewhere; hours via ENV_SETUP_SUDO_TIMEOUT)
+#   skip      — do nothing
+#
+# First install still needs one interactive `sudo` to write /etc/sudoers.d/.
+# After that, agent runs can use `sudo -n` without prompts (nopasswd) or within the timeout window.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+if ! need sudo; then
+  echo "  note: sudo not found; skip agent sudo config" >&2
+  exit 0
+fi
+
+MODE="${ENV_SETUP_SUDO_MODE:-auto}"
+TIMEOUT_MIN="${ENV_SETUP_SUDO_TIMEOUT:-480}" # 8 hours
+USER_NAME="$(id -un 2>/dev/null || echo "${USER:-}")"
+DROP_IN="/etc/sudoers.d/zz-environment-setup-agent"
+MARKER_DIR="${HOME}/.config/environment-setup"
+MARKER="${MARKER_DIR}/sudo-agent.mode"
+
+if [[ -z "${USER_NAME}" || "${USER_NAME}" == "root" ]]; then
+  echo "  note: ensure-agent-sudo skipped (user=${USER_NAME:-unknown})" >&2
+  exit 0
+fi
+
+is_wsl() {
+  grep -qi microsoft /proc/version 2>/dev/null || [[ -n "${WSL_DISTRO_NAME:-}" ]]
+}
+
+resolve_mode() {
+  case "${MODE}" in
+    auto)
+      if is_wsl; then
+        echo nopasswd
+      else
+        echo timeout
+      fi
+      ;;
+    nopasswd|timeout|skip) echo "${MODE}" ;;
+    *)
+      echo "  note: unknown ENV_SETUP_SUDO_MODE=${MODE}; use nopasswd|timeout|skip|auto" >&2
+      echo skip
+      ;;
+  esac
+}
+
+MODE="$(resolve_mode)"
+if [[ "${MODE}" == "skip" ]]; then
+  echo "  sudo agent config: skip"
+  exit 0
+fi
+
+# Already passwordless?
+if sudo -n true 2>/dev/null; then
+  echo "  sudo already usable non-interactively (sudo -n ok)"
+  mkdir -p "${MARKER_DIR}" 2>/dev/null || true
+  echo "${MODE}" >"${MARKER}" 2>/dev/null || true
+  exit 0
+fi
+
+# Non-interactive shells cannot complete first-time sudoers install.
+if [[ ! -t 0 && ! -t 1 ]]; then
+  echo "  note: sudo needs a one-time interactive setup for mode=${MODE}:" >&2
+  echo "        ensure-agent-sudo" >&2
+  echo "        # or: ENV_SETUP_SUDO_MODE=nopasswd ensure-agent-sudo" >&2
+  exit 1
+fi
+
+tmp="$(mktemp 2>/dev/null || echo "/tmp/env-setup-sudoers.$$")"
+case "${MODE}" in
+  nopasswd)
+    cat >"${tmp}" <<EOF
+# Managed by Environment-setup ensure-agent-sudo (mode=nopasswd)
+# Allows agent/non-interactive tools to run sudo without a password prompt.
+# Revert: sudo rm -f ${DROP_IN}
+${USER_NAME} ALL=(ALL) NOPASSWD:ALL
+EOF
+    ;;
+  timeout)
+    # timestamp_timeout is minutes; -1 keeps the ticket until reboot.
+    if [[ "${TIMEOUT_MIN}" == "-1" ]]; then
+      ts_line="Defaults:${USER_NAME} timestamp_timeout=-1"
+    else
+      ts_line="Defaults:${USER_NAME} timestamp_timeout=${TIMEOUT_MIN}"
+    fi
+    cat >"${tmp}" <<EOF
+# Managed by Environment-setup ensure-agent-sudo (mode=timeout)
+# Caches sudo credentials for this user (minutes; -1 = until reboot).
+# One password unlocks agent sudo for the timeout window.
+# Revert: sudo rm -f ${DROP_IN}
+${ts_line}
+EOF
+    ;;
+esac
+
+echo "  configuring sudo agent mode=${MODE} (writes ${DROP_IN})"
+echo "  you may be prompted for your password once..."
+if ! sudo cp "${tmp}" "${DROP_IN}"; then
+  rm -f "${tmp}"
+  echo "  note: failed to install ${DROP_IN}" >&2
+  exit 1
+fi
+rm -f "${tmp}"
+sudo chmod 440 "${DROP_IN}" || true
+
+if need visudo; then
+  if ! sudo visudo -cf "${DROP_IN}" >/dev/null 2>&1; then
+    echo "  error: sudoers validation failed; removing ${DROP_IN}" >&2
+    sudo rm -f "${DROP_IN}" || true
+    exit 1
+  fi
+fi
+
+# timeout mode: prime the ticket now so this session is unlocked
+if [[ "${MODE}" == "timeout" ]]; then
+  sudo -v || true
+fi
+
+if sudo -n true 2>/dev/null; then
+  echo "  sudo agent config OK (sudo -n works)"
+else
+  # timeout mode may still need an initial sudo -v in this TTY
+  if [[ "${MODE}" == "timeout" ]]; then
+    echo "  sudo timeout installed; run: sudo -v   # once per timeout window"
+  else
+    echo "  note: sudo -n still failing after install; check ${DROP_IN}" >&2
+    exit 1
+  fi
+fi
+
+mkdir -p "${MARKER_DIR}" 2>/dev/null || true
+echo "${MODE}" >"${MARKER}" 2>/dev/null || true
+exit 0

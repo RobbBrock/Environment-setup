@@ -101,4 +101,17 @@ elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh" ]]; then
   "${REPO_ROOT}/shared/bin/ensure-gh" || true
 fi
 
+if [[ -x "${HOME}/.local/bin/ensure-agent-sudo" ]]; then
+  "${HOME}/.local/bin/ensure-agent-sudo" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-agent-sudo" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-agent-sudo" || true
+fi
+
+if [[ -x "${HOME}/.local/bin/ensure-gh-auth" ]]; then
+  "${HOME}/.local/bin/ensure-gh-auth" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh-auth" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-gh-auth" || true
+fi
+
 echo "Done. Open a new terminal (preferred) or: source ~/.zshrc"
+echo "Agent auth: ensure-agent-sudo and ensure-gh-auth (one-time)."

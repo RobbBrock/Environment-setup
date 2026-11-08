@@ -43,6 +43,27 @@ cp shared/secrets.env.example ~/.config/environment-setup/secrets.env
 # edit secrets.env — never commit real secrets
 ```
 
+### Agent-friendly sudo + gh (one-time)
+
+Agents should not stop for passwords on every command. After setup (or anytime):
+
+```bash
+# WSL/Ubuntu/Pi/macOS — installs sudoers drop-in (one password prompt)
+ensure-agent-sudo
+# default on WSL: passwordless sudo for your user
+# elsewhere: long sudo timestamp (ENV_SETUP_SUDO_TIMEOUT minutes, default 480)
+# ENV_SETUP_SUDO_MODE=timeout|nopasswd|skip|auto
+
+# GitHub CLI auth for this OS (imports Windows token on WSL when possible)
+ensure-gh-auth
+# or: gh auth login -h github.com -p https -w
+# or: GH_TOKEN=... in ~/.config/environment-setup/secrets.env
+```
+
+Windows: `Ensure-GitHubAuth.ps1` (also run by `os/windows/setup.ps1`).
+
+Details: [docs/agent-auth.md](docs/agent-auth.md).
+
 ## Layout
 
 ```text
@@ -274,6 +295,7 @@ Install separately (see each `os/*/TOOLS.md`):
 | [Raspberry Pi baseline](docs/raspberry-pi-baseline.md) | APT-first Pi updater |
 | [Parity matrix](docs/parity-matrix.md) | Feature matrix across OSes |
 | [update-packages resolution](docs/update-packages-resolution.md) | pip/gem false-FAIL root cause and fix |
+| [Agent auth (sudo + gh)](docs/agent-auth.md) | Passwordless/long-timeout sudo and durable gh auth for agents |
 | [Oh My Posh shared theme](shared/oh-my-posh/README.md) | Unified quick-term prompt across OSes |
 
 ## Canonical clone location (this PC)

@@ -128,6 +128,21 @@ elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh" ]]; then
   "${REPO_ROOT}/shared/bin/ensure-gh" || true
 fi
 
+# Agent-friendly sudo (WSL defaults to passwordless after one interactive install)
+if [[ -x "${HOME}/.local/bin/ensure-agent-sudo" ]]; then
+  "${HOME}/.local/bin/ensure-agent-sudo" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-agent-sudo" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-agent-sudo" || true
+fi
+
+# gh auth for non-interactive agents (token / Windows import / status)
+if [[ -x "${HOME}/.local/bin/ensure-gh-auth" ]]; then
+  "${HOME}/.local/bin/ensure-gh-auth" || true
+elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh-auth" ]]; then
+  "${REPO_ROOT}/shared/bin/ensure-gh-auth" || true
+fi
+
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
+echo "Agent auth: ensure-agent-sudo (one-time sudo password) and ensure-gh-auth (or gh auth login)."
 echo "Third-party tools: uv, oh-my-posh, node/npm — install separately as needed (eza/gh ensured above when possible)."
