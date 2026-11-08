@@ -49,14 +49,24 @@ Repair-SessionPath
 # IMPORTANT (Warp): only load Oh My Posh once per process. Re-running `. $PROFILE` re-hooks the
 # prompt and can make Warp treat the session as a nested shell (commands appear as sub-blocks).
 # After theme/profile changes, open a new tab instead of re-sourcing the profile in Warp.
-$script:OmpThemeCandidates = @(
-    (Join-Path $HOME 'OneDrive\Documents\PowerShell\my-theme.omp.json')
-    (Join-Path $HOME 'Documents\PowerShell\my-theme.omp.json')
-    (Join-Path $HOME '.config\oh-my-posh\quick-term.omp.json')
-    (Join-Path $HOME '.config\oh-my-posh\config.omp.json')
-    (Join-Path $env:POSH_THEMES_PATH 'quick-term.omp.json')
-    (Join-Path $env:POSH_THEMES_PATH 'jandedobbeleer.omp.json')
-)
+# Build candidates carefully: Join-Path throws when Path is $null (common when
+# POSH_THEMES_PATH is unset). That used to abort the whole profile before OMP init.
+$script:OmpThemeCandidates = [System.Collections.Generic.List[string]]::new()
+foreach ($candidate in @(
+        (Join-Path $HOME 'OneDrive\Documents\PowerShell\my-theme.omp.json')
+        (Join-Path $HOME 'Documents\PowerShell\my-theme.omp.json')
+        (Join-Path $HOME '.config\oh-my-posh\quick-term.omp.json')
+        (Join-Path $HOME '.config\oh-my-posh\config.omp.json')
+    )) {
+    if (-not [string]::IsNullOrWhiteSpace($candidate)) {
+        [void]$script:OmpThemeCandidates.Add($candidate)
+    }
+}
+if (-not [string]::IsNullOrWhiteSpace($env:POSH_THEMES_PATH)) {
+    foreach ($name in @('quick-term.omp.json', 'jandedobbeleer.omp.json')) {
+        [void]$script:OmpThemeCandidates.Add((Join-Path $env:POSH_THEMES_PATH $name))
+    }
+}
 $ompTheme = $script:OmpThemeCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 $ompDocDir = Join-Path $HOME 'OneDrive\Documents\PowerShell'
 if (-not (Test-Path -LiteralPath $ompDocDir)) { $ompDocDir = Join-Path $HOME 'Documents\PowerShell' }
