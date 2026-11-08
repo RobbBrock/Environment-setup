@@ -31,6 +31,14 @@
           "type": "os"
         },
         {
+          "type": "session",
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "foreground": "#e4d4f4",
+          "background": "#875faf",
+          "template": " {{ .HostName }} "
+        },
+        {
           "type": "root",
           "style": "powerline",
           "powerline_symbol": "\ue0b0",

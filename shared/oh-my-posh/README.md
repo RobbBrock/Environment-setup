@@ -13,13 +13,14 @@ Theme file: **`quick-term.omp.json`** (Oh My Posh “quick-term” layout).
 
 ## Layout (what you should see)
 
-1. **Line 1 (left):** OS icon · **Elevated** (only if root/admin) · username · shortened path · git status  
+1. **Line 1 (left):** OS icon · **hostname** · **Elevated** (only if root/admin) · username · shortened path · git status  
 2. **Line 1 (right):** command duration · clock  
 3. **Line 2:** `╰─ $` (or `#` when root)
 
-Segment order in the theme JSON: `os`, `root`, `session`, `path`, `git`.
+Segment order in the theme JSON: `os`, `session` (hostname), `root`, `session` (user), `path`, `git`.
 
 - **OS** — host glyph (Windows, Apple, Ubuntu, Raspbian, …)
+- **Hostname** — full machine name in a purple chip (`#875faf`, soft lavender text), no icon; always shown after the OS icon
 - **Elevated** — Oh My Posh `root` segment (` Elevated`), only when elevated/uid 0
 - Second line uses `#` vs `$` from the text segment’s `{{ if .Root }}` check
 

@@ -109,9 +109,9 @@ Details: [`shared/agent-bootstrap/README.md`](shared/agent-bootstrap/README.md).
 
 All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubuntu, macOS, and Raspberry Pi show the same two-line prompt:
 
-**OS icon · [Elevated] · user · path · git** · (right: duration · clock), then `$` / `#`.
+**OS icon · hostname · [Elevated] · user · path · git** · (right: duration · clock), then `$` / `#`.
 
-The **Elevated** chip is an Oh My Posh `root` segment between the OS icon and username. It appears only when the session is elevated (Windows admin) or root (Linux/macOS `sudo -s` / uid 0).
+The **hostname** chip is always shown after the OS icon (full machine name, purple chip, no glyph). The **Elevated** chip is an Oh My Posh `root` segment between hostname and username. It appears only when the session is elevated (Windows admin) or root (Linux/macOS `sudo -s` / uid 0).
 
 ### Canonical theme
 
@@ -180,7 +180,7 @@ sudo ./shared/oh-my-posh/install-root-prompt.sh
 
 # Verify
 sudo -s
-# expect quick-term + Elevated between OS icon and name; id -u → 0
+# expect quick-term + hostname + Elevated between OS icon and name; id -u → 0
 ```
 
 Non-interactive check:
