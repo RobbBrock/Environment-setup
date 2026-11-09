@@ -20,4 +20,6 @@ Installs:
 Prompt theme source of truth: [`shared/oh-my-posh/quick-term.omp.json`](../../shared/oh-my-posh/quick-term.omp.json).  
 After setup or theme changes, open a **new** Warp/terminal tab (do not `. $PROFILE` inside Warp to refresh Oh My Posh). See the root [README Oh My Posh section](../../README.md#oh-my-posh-unified-prompt).
 
+Setup also runs `Ensure-OhMyPosh.ps1`, which keeps a real `oh-my-posh.exe` under `~/.local/bin` (AppX/WindowsApps aliases are 0-byte and break the cached init script) and clears a stale `oh-my-posh.init.ps1` when needed.
+
 See [TOOLS.md](TOOLS.md) for uv, oh-my-posh, git, etc.

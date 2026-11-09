@@ -72,28 +72,90 @@ $ompDocDir = Join-Path $HOME 'OneDrive\Documents\PowerShell'
 if (-not (Test-Path -LiteralPath $ompDocDir)) { $ompDocDir = Join-Path $HOME 'Documents\PowerShell' }
 $ompInitScript = Join-Path $ompDocDir 'oh-my-posh.init.ps1'
 
+function Get-OhMyPoshExecutable {
+    <#
+    .SYNOPSIS
+      Resolve a real oh-my-posh.exe (non-zero length). WindowsApps aliases are 0 bytes
+      and cannot be used as Process.Start FileName by the generated init module.
+    #>
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    foreach ($c in @(Get-Command oh-my-posh -All -ErrorAction SilentlyContinue)) {
+        if ($c.Source) { [void]$candidates.Add($c.Source) }
+    }
+    foreach ($p in @(
+            (Join-Path $HOME '.local\bin\oh-my-posh.exe')
+            (Join-Path $env:LOCALAPPDATA 'Programs\oh-my-posh\bin\oh-my-posh.exe')
+            (Join-Path ${env:ProgramFiles} 'oh-my-posh\bin\oh-my-posh.exe')
+        )) {
+        if ($p) { [void]$candidates.Add($p) }
+    }
+    try {
+        $pkg = Get-AppxPackage -Name 'ohmyposh.cli' -ErrorAction SilentlyContinue |
+            Sort-Object { [version]$_.Version } -Descending |
+            Select-Object -First 1
+        if ($pkg -and $pkg.InstallLocation) {
+            [void]$candidates.Add((Join-Path $pkg.InstallLocation 'oh-my-posh.exe'))
+        }
+    } catch { }
+
+    foreach ($path in $candidates) {
+        if (-not $path -or -not (Test-Path -LiteralPath $path)) { continue }
+        try {
+            $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+            if ($item.Length -gt 0) { return $item.FullName }
+        } catch { }
+    }
+    return $null
+}
+
+function Test-OhMyPoshInitCacheHealthy {
+    param([Parameter(Mandatory)][string] $CachePath)
+    if (-not (Test-Path -LiteralPath $CachePath)) { return $false }
+    try {
+        $line = Select-String -LiteralPath $CachePath -Pattern "_ompExecutable\s*=\s*'([^']+)'" |
+            Select-Object -First 1
+        if (-not $line) { return $true }
+        $baked = $line.Matches[0].Groups[1].Value
+        if ([string]::IsNullOrWhiteSpace($baked)) { return $false }
+        if (-not (Test-Path -LiteralPath $baked)) { return $false }
+        $item = Get-Item -LiteralPath $baked -Force -ErrorAction Stop
+        return ($item.Length -gt 0)
+    } catch {
+        return $false
+    }
+}
+
 function Initialize-OhMyPoshPrompt {
     [CmdletBinding()]
     param(
         [switch] $ForceRegen
     )
-    if (-not (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) { return }
+    $ompExe = Get-OhMyPoshExecutable
+    if (-not $ompExe) { return }
     if ($global:__EnvironmentSetupOmpLoaded -and -not $ForceRegen) { return }
     try {
         if (-not $ompTheme) { throw 'No oh-my-posh theme file found' }
         $needsRegen = $ForceRegen -or -not (Test-Path -LiteralPath $ompInitScript)
+        if (-not $needsRegen -and -not (Test-OhMyPoshInitCacheHealthy -CachePath $ompInitScript)) {
+            $needsRegen = $true
+        }
         if (-not $needsRegen -and (Test-Path -LiteralPath $ompTheme)) {
             $needsRegen = (Get-Item -LiteralPath $ompTheme).LastWriteTimeUtc -gt (Get-Item -LiteralPath $ompInitScript).LastWriteTimeUtc
         }
         if ($needsRegen) {
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ompInitScript) | Out-Null
-            $initText = & oh-my-posh init pwsh --config $ompTheme --print 2>$null | Out-String
+            # Invoke via resolved real binary so the baked _ompExecutable path is Process.Start-safe.
+            $initText = & $ompExe init pwsh --config $ompTheme --print 2>$null | Out-String
             if ([string]::IsNullOrWhiteSpace($initText)) {
                 throw 'oh-my-posh init returned empty script'
             }
             Set-Content -LiteralPath $ompInitScript -Value $initText -Encoding utf8
         }
         . $ompInitScript
+        # Self-heal if a previously healthy cache still points at a vanished path mid-session regen skip.
+        if ($global:_ompExecutable -and -not (Test-Path -LiteralPath $global:_ompExecutable)) {
+            $global:_ompExecutable = $ompExe
+        }
         $global:__EnvironmentSetupOmpLoaded = $true
         $env:POSH_CONFIG = $ompTheme
     }

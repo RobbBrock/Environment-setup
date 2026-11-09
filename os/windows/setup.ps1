@@ -124,6 +124,21 @@ if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
     Write-Host "  eza already installed" -ForegroundColor DarkGray
 }
 
+# Oh My Posh — stable Process.Start-safe binary + clear stale init cache
+$ensureOmp = Join-Path $LocalBin 'Ensure-OhMyPosh.ps1'
+if (-not (Test-Path -LiteralPath $ensureOmp)) {
+    $ensureOmp = Join-Path $BinSrc 'Ensure-OhMyPosh.ps1'
+}
+if (Test-Path -LiteralPath $ensureOmp) {
+    try {
+        & $ensureOmp -Soft
+    } catch {
+        Write-Host "  note: Ensure-OhMyPosh failed: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "  note: install oh-my-posh with: winget install --id JanDeDobbeleer.OhMyPosh -e" -ForegroundColor Yellow
+}
+
 # GitHub CLI (gh) — required for PR workflow / agent identities
 $ensureGh = Join-Path $LocalBin 'Ensure-GitHubCli.ps1'
 if (-not (Test-Path -LiteralPath $ensureGh)) {
@@ -156,4 +171,4 @@ Write-Host ""
 Write-Host "Done. Open a new pwsh session to load profiles (do not re-source `$PROFILE inside Warp)." -ForegroundColor Cyan
 Write-Host "Optional: copy secrets.env.example to secrets.env and fill values (GH_TOKEN for agents)." -ForegroundColor DarkGray
 Write-Host "Third-party tools (install separately if missing): uv, oh-my-posh, git, python, scoop/winget packages." -ForegroundColor DarkGray
-Write-Host "Repair helpers: Ensure-GitHubCli.ps1, Ensure-GitHubAuth.ps1, ensure-eza, ensure-gh, ensure-gh-auth, ensure-agent-sudo." -ForegroundColor DarkGray
+Write-Host "Repair helpers: Ensure-OhMyPosh.ps1, Ensure-GitHubCli.ps1, Ensure-GitHubAuth.ps1, ensure-eza, ensure-gh, ensure-gh-auth, ensure-agent-sudo." -ForegroundColor DarkGray
