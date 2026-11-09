@@ -512,6 +512,30 @@ function et {
     )
     & eza -l -h -T --git --icons=always @RemainingArguments
 }
+# Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
+function rgb {
+    <#
+    .SYNOPSIS
+      ripgrep with color, paged through bat.
+    .EXAMPLE
+      rgb test
+    .EXAMPLE
+      rgb -n -i pattern path\
+    #>
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    if (-not (Get-Command rg -ErrorAction SilentlyContinue)) {
+        Write-Error 'rg (ripgrep) not found on PATH. Install with: scoop install ripgrep'
+        return
+    }
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    & rg --color always @RemainingArguments | & bat --color always --paging=always
+}
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
 Set-Alias path ShowPath
