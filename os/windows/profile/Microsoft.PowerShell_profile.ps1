@@ -592,8 +592,8 @@ Usage:
   lsda -h
 
 Aliases:
-  lsda    lsd -la --group-directories-first
-          long listing including hidden entries (dirs first)
+  lsda    lsd -la --group-directories-first | bat
+          long listing including hidden entries (dirs first, no STDIN header)
   lsdl    lsd -l --group-directories-first | bat
           long listing paged by bat (dirs first, no STDIN header)
 
@@ -620,7 +620,7 @@ Examples:
 function lsda {
     <#
     .SYNOPSIS
-      lsd long listing including hidden files (lsd -la).
+      lsd long listing including hidden files, paged through bat (lsd -la | bat).
     .PARAMETER Help
       Print lsda / lsd alias setup help and exit (also accepts --help and -h).
     .EXAMPLE
@@ -646,7 +646,12 @@ function lsda {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
-    & lsd -l -a --group-directories-first @RemainingArguments
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    # --style=-header-filename via Invoke-BatPipe: drop the STDIN header line.
+    & lsd -l -a --group-directories-first @RemainingArguments | Invoke-BatPipe --paging=always
 }
 function lsdl {
     <#
