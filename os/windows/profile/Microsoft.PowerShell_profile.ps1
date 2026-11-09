@@ -562,10 +562,10 @@ Usage:
   lsda -h
 
 Aliases:
-  lsda    lsd -la --group-directories-first | bat --paging=auto
+  lsda    lsd -la --group-directories-first | bat --paging=never
           long listing including hidden entries (dirs first, no STDIN header)
-  lsdl    lsd -l --group-directories-first | bat --paging=auto
-          long listing paged by bat only when needed (dirs first, no STDIN header)
+  lsdl    lsd -l --group-directories-first | bat --paging=never
+          long listing highlighted by bat; no pager so output stays in scrollback
 
 Options:
   -Help, -h, --help
@@ -574,8 +574,8 @@ Options:
 Notes:
   Extra arguments are forwarded to lsd after the fixed flags.
   Directories are always listed before files (--group-directories-first).
-  Pipe helpers use: bat --style=-header-filename --paging=auto
-  (hides the STDIN header; pager only when output exceeds the terminal).
+  Pipe helpers use: bat --style=-header-filename --paging=never
+  (hides the STDIN header; no less — output stays in the terminal block).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et
 
@@ -621,7 +621,7 @@ function lsda {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=auto
+    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=never
 }
 function lsdl {
     <#
@@ -655,7 +655,7 @@ function lsdl {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=auto
+    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=never
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
@@ -679,7 +679,7 @@ function rgb {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=auto
+    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=never
 }
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
