@@ -512,6 +512,66 @@ function et {
     )
     & eza -l -h -T --git --icons=always @RemainingArguments
 }
+# Set-Alias cannot pass fixed args; use a function for lsd -la.
+function Show-LsdAliasHelp {
+    @'
+lsd aliases (PowerShell profile)
+
+Usage:
+  lsda [FILE]... [lsd options]
+  lsda --help
+  lsda -h
+
+Aliases:
+  lsda    lsd -la   long listing including hidden entries
+
+Options:
+  -Help, -h, --help
+          Show this aliases help and exit (does not run lsd --help).
+
+Notes:
+  Extra arguments are forwarded to lsd after -la.
+  For native lsd help, run:  lsd --help
+  Related eza helpers: e, ea, et
+
+Examples:
+  lsda
+  lsda .\src
+  lsda --tree --depth 2
+  lsda --help
+'@ | Write-Host
+}
+function lsda {
+    <#
+    .SYNOPSIS
+      lsd long listing including hidden files (lsd -la).
+    .PARAMETER Help
+      Print lsda / lsd alias setup help and exit (also accepts --help and -h).
+    .EXAMPLE
+      lsda
+    .EXAMPLE
+      lsda --help
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('h')]
+        [switch] $Help,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    # PowerShell treats bare `--help` as a remaining arg, not -Help.
+    $helpTokens = @('--help', '-help', '-h', '/?', '/help')
+    if ($Help -or ($RemainingArguments | Where-Object { $_ -in $helpTokens })) {
+        Show-LsdAliasHelp
+        return
+    }
+    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+        Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
+        return
+    }
+    & lsd -l -a @RemainingArguments
+}
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
     <#
