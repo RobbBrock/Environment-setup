@@ -94,11 +94,29 @@ fi
 
 # GITHUB_TOKEN already resolved above for interactive + non-interactive shells
 
-_path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) PATH="$1${PATH:+:$PATH}" ;; esac; }
-_path_append()  { case ":$PATH:" in *":$1:"*) ;; *) PATH="${PATH:+$PATH:}$1" ;; esac; }
+# Force-prepend: move existing entries to the front so machine-wide dotnet loses.
+_path_prepend() {
+  _pp="$1"
+  _pn=""
+  _oifs="$IFS"
+  IFS=:
+  # shellcheck disable=SC2086
+  for _pe in $PATH; do
+    [ -n "$_pe" ] || continue
+    [ "$_pe" = "$_pp" ] && continue
+    _pn="${_pn:+$_pn:}$_pe"
+  done
+  IFS="$_oifs"
+  PATH="$_pp${_pn:+:$_pn}"
+  unset _pp _pn _oifs _pe
+}
 
+# Prepend so a user install wins over any machine-wide dotnet on PATH.
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
-[ -d "$DOTNET_ROOT" ] && _path_append "$DOTNET_ROOT" && _path_append "$DOTNET_ROOT/tools"
+if [ -d "$DOTNET_ROOT" ]; then
+  _path_prepend "$DOTNET_ROOT/tools"
+  _path_prepend "$DOTNET_ROOT"
+fi
 _path_prepend "$HOME/.npm-global/bin"
 _path_prepend "$HOME/.grok/bin"
 [ -d "$HOME/.local/bin" ] && _path_prepend "$HOME/.local/bin"

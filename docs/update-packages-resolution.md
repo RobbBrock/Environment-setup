@@ -59,6 +59,23 @@ Additional failures seen on WSL after the summary/SKIP work:
 
 After pulling, re-run Ubuntu/WSL setup (or copy `os/ubuntu/bin/update-packages` to `~/.local/bin/update-packages`) so the installed command picks up the key refresh.
 
+## 2026-11-08 macOS .NET dual-install / PATH mismatch
+
+Symptoms after `update-packages`:
+
+- `dotnet-install.sh` targeted root-owned `/usr/local/share/dotnet` (from `/etc/paths.d/dotnet`), hit `Permission denied`, then fell back to `~/.dotnet` successfully.
+- Summary still printed `OK .NET SDKs`, but `dotnet --list-sdks` kept listing the **stale machine** SDKs because PATH still preferred `/usr/local/share/dotnet`.
+
+Fixes:
+
+| Change | Location |
+|--------|----------|
+| Choose a writable install dir **before** running `dotnet-install.sh`; activate `DOTNET_ROOT` + PATH after user-location installs; list SDKs from that root | `shared/update/dotnet.sh` |
+| Prepend `$HOME/.dotnet` (and `tools`) so the user install wins over `/etc/paths.d/dotnet` | `os/macos/profile/zshrc`, `os/macos/profile/bashrc` |
+| Same prepend preference on Ubuntu/Pi profiles | `os/ubuntu/profile/bashrc`, `os/raspberry-pi/profile/bashrc` |
+
+After pull on macOS, re-run setup or copy the updated `zshrc` to `~/.zshrc` and open a new shell.
+
 ## Related docs
 
 - [macos-baseline.md](macos-baseline.md)

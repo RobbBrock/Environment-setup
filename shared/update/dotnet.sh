@@ -6,6 +6,13 @@
 #        stable majors → --channel N.0
 #        preview majors → --channel N.0 --quality preview
 # Preview/RC installs are refreshed when present (not installed from scratch here).
+#
+# Install-dir rules for the official script:
+#   - Prefer the root of the currently active SDK list (dotnet --list-sdks).
+#   - If that directory is not writable, install into ${DOTNET_ROOT:-$HOME/.dotnet}
+#     up front (no noisy failed attempt against a root-owned machine install).
+#   - After a user-location install, export DOTNET_ROOT and prepend PATH so the
+#     post-update SDK list reflects what was actually installed.
 : "${RESULTS:=()}"
 need() { command -v "$1" >/dev/null 2>&1; }
 record() { RESULTS+=("$1|$2"); }
@@ -70,6 +77,7 @@ fi
 
 _dotnet_fail=0
 _dotnet_did=0
+_dotnet_user_fallback=0
 
 # ── Homebrew ──────────────────────────────────────────────────────────────────
 if need brew; then
@@ -149,6 +157,7 @@ fi
 # ── Official install script (stable + preview channels) ───────────────────────
 if [ "$_dotnet_did" -eq 0 ]; then
   _install_dir=""
+  _user_dir="${DOTNET_ROOT:-$HOME/.dotnet}"
   _first_path="$(echo "$_sdk_list" | head -1 | sed -E 's/.*\[(.*)\]/\1/' | sed 's/[[:space:]]*$//')"
   if [ -n "$_first_path" ]; then
     # list-sdks path is typically <DOTNET_ROOT>/sdk (sometimes .../sdk/<ver>).
@@ -159,56 +168,90 @@ if [ "$_dotnet_did" -eq 0 ]; then
     esac
   fi
   if [ -z "$_install_dir" ]; then
-    _install_dir="${DOTNET_ROOT:-$HOME/.dotnet}"
+    _install_dir="$_user_dir"
   fi
 
-  _run_install() {
-    # $1=channel  $2=extra args (may be empty)  — uses $_script and $_install_dir
-    _ch="$1"
-    shift
-    echo "  dotnet-install.sh --channel $_ch $* --install-dir $_install_dir"
-    if bash "$_script" --channel "$_ch" "$@" --install-dir "$_install_dir"; then
-      _dotnet_did=1
-      return 0
+  # Avoid a failed extract against root-owned machine installs (e.g. macOS
+  # /usr/local/share/dotnet). Prefer the writable user location up front.
+  if [ ! -d "$_install_dir" ] || [ ! -w "$_install_dir" ]; then
+    if [ "$_install_dir" != "$_user_dir" ]; then
+      echo "  install dir not writable: $_install_dir"
+      echo "  using user location: $_user_dir"
+      _dotnet_user_fallback=1
     fi
-    if [ ! -w "$_install_dir" ] 2>/dev/null; then
-      echo "  install dir not writable; retrying default user location"
-      if bash "$_script" --channel "$_ch" "$@"; then
+    _install_dir="$_user_dir"
+    mkdir -p "$_install_dir" 2>/dev/null || true
+  fi
+
+  if [ ! -w "$_install_dir" ]; then
+    echo "  neither primary nor user install dir is writable ($_install_dir)"
+    _dotnet_fail=1
+  else
+    _activate_install_dir() {
+      # Make subsequent dotnet --list-sdks / PATH resolution use this root.
+      export DOTNET_ROOT="$_install_dir"
+      case ":$PATH:" in
+        *":$_install_dir:"*) ;;
+        *) export PATH="$_install_dir${PATH:+:$PATH}" ;;
+      esac
+      case ":$PATH:" in
+        *":$_install_dir/tools:"*) ;;
+        *) export PATH="$_install_dir/tools${PATH:+:$PATH}" ;;
+      esac
+    }
+
+    _run_install() {
+      # $1=channel  $2...=extra args — uses $_script and $_install_dir
+      _ch="$1"
+      shift
+      echo "  dotnet-install.sh --channel $_ch $* --install-dir $_install_dir"
+      if bash "$_script" --channel "$_ch" "$@" --install-dir "$_install_dir"; then
         _dotnet_did=1
         return 0
       fi
-    fi
-    return 1
-  }
+      return 1
+    }
 
-  _script="$(mktemp 2>/dev/null || echo /tmp/dotnet-install.$$)"
-  if curl -fsSL "https://dot.net/v1/dotnet-install.sh" -o "$_script"; then
-    chmod +x "$_script" 2>/dev/null || true
-    for _maj in $_stable_majors; do
-      if ! _run_install "${_maj}.0"; then
-        _dotnet_fail=1
+    _script="$(mktemp 2>/dev/null || echo /tmp/dotnet-install.$$)"
+    if curl -fsSL "https://dot.net/v1/dotnet-install.sh" -o "$_script"; then
+      chmod +x "$_script" 2>/dev/null || true
+      for _maj in $_stable_majors; do
+        if ! _run_install "${_maj}.0"; then
+          _dotnet_fail=1
+        fi
+      done
+      for _maj in $_preview_majors; do
+        # Keep preview majors on the preview quality band for that feature band.
+        if ! _run_install "${_maj}.0" --quality preview; then
+          _dotnet_fail=1
+        fi
+      done
+      if [ "$_dotnet_did" -eq 1 ]; then
+        _activate_install_dir
+        if [ "$_dotnet_user_fallback" -eq 1 ]; then
+          echo "  note: active shell should prefer \$HOME/.dotnet (DOTNET_ROOT) over a root-owned machine install"
+        fi
       fi
-    done
-    for _maj in $_preview_majors; do
-      # Keep preview majors on the preview quality band for that feature band.
-      if ! _run_install "${_maj}.0" --quality preview; then
-        _dotnet_fail=1
-      fi
-    done
-  else
-    echo "  Failed to download dotnet-install.sh"
-    _dotnet_fail=1
+    else
+      echo "  Failed to download dotnet-install.sh"
+      _dotnet_fail=1
+    fi
+    rm -f "$_script" 2>/dev/null || true
+    unset -f _run_install _activate_install_dir 2>/dev/null || true
   fi
-  rm -f "$_script" 2>/dev/null || true
-  unset _install_dir _first_path _script _maj _ch
-  unset -f _run_install 2>/dev/null || true
+  unset _install_dir _user_dir _first_path _script _maj _ch
 fi
 
 if [ "$_dotnet_fail" -ne 0 ]; then
   record ".NET SDKs" FAILED
 elif [ "$_dotnet_did" -eq 1 ]; then
   echo "  SDKs after update:"
-  dotnet --list-sdks 2>/dev/null | while IFS= read -r _line || [ -n "$_line" ]; do
+  # Prefer DOTNET_ROOT host when set so we do not list a stale machine install.
+  if [ -n "${DOTNET_ROOT:-}" ] && [ -x "$DOTNET_ROOT/dotnet" ]; then
+    "$DOTNET_ROOT/dotnet" --list-sdks 2>/dev/null
+  else
+    dotnet --list-sdks 2>/dev/null
+  fi | while IFS= read -r _line || [ -n "$_line" ]; do
     [ -z "$_line" ] && continue
     echo "    • $_line"
   done
@@ -218,4 +261,4 @@ else
   record ".NET SDKs" SKIPPED_NO_METHOD
 fi
 
-unset _sdk_list _stable_majors _preview_majors _line _maj _dotnet_fail _dotnet_did
+unset _sdk_list _stable_majors _preview_majors _line _maj _dotnet_fail _dotnet_did _dotnet_user_fallback
