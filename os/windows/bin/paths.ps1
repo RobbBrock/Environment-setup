@@ -1,2 +1,122 @@
-C:\Users\robb_\AppData\Local\Programs\oh-my-posh\bin\; C:\Program Files\Warp; C:\Program Files\dotnet; C:\Users\robb_\.dotnet\tools; C:\Users\robb_\.aspire\bin; C:\Users\robb_\AppData\Local\Microsoft\WindowsApps; C:\Users\robb_\.local\bin; C:\Program Files\PowerShell\7; C:\Users\robb_\AppData\Local\Programs\Microsoft VS Code Insiders\bin; C:\Users\robb_\AppData\Roaming\Code - Insiders\User\globalStorage\github.copilot-chat\debugCommand; C:\Users\robb_\AppData\Roaming\Code - Insiders\User\globalStorage\github.copilot-chat\copilotCli; C:\Users\robb_\AppData\Local\gitkraken\bin; C:\Program Files\Git\cmd; C:\Program Files\GitHub CLI; C:\Users\robb_\AppData\Local\Microsoft\WinGet\Links; C:\Program Files\Docker\Docker\resources\bin; C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin; C:\Program Files (x86)\Microsoft SDKs\Azdata\CLI\wbin; C:\WINDOWS\system32; C:\WINDOWS; C:\WINDOWS\System32\Wbem; C:\WINDOWS\System32\WindowsPowerShell\v1.0; C:\WINDOWS\System32\OpenSSH; C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit; C:\Program Files\Azure Data Studio\bin; C:\Program Files\Azure Cosmos DB Emulator; C:\Program Files\Microsoft SQL Server\170\Tools\Binn; C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn; C:\Program Files\PostgreSQL\18\bin; C:\Program Files\Microsoft\Azure Functions Core Tools; C:\Users\robb_\scoop\shims; C:\Program Files\CMake\bin; C:\Program Files\nodejs; C:\Users\robb_\AppData\Roaming\npm; C:\Program Files\Microsoft\jdk-17.0.18.8-hotspot\bin; C:\Users\robb_\AppData\Local\AnthropicClaude; C:\Users\robb_\AppData\Local\Programs\Azure Dev CLI; C:\Users\robb_\AppData\Local\PowerToys\DSCModules; C:\Program Files (x86)\Android\android-sdk\emulator; C:\Program Files (x86)\Android\android-sdk\platform-tools; C:\Users\robb_\.platformio\penv\Scripts;
-C:\Users\robb_\AppData\Local\Programs\Microsoft VS Code\bin;
+<#
+.SYNOPSIS
+  List PATH entries for the current session, user, and/or machine scope.
+.DESCRIPTION
+  Replaces the accidental PATH dump that used to live in this filename (PowerShell
+  tried to execute the first directory as a command). Default matches ShowPath /
+  `path` in the PowerShell profile: numbered session $env:Path entries.
+.PARAMETER Scope
+  Which PATH store to print. Session is the live process path; User/Machine read
+  the persistent environment values; All prints each in turn.
+.PARAMETER Check
+  Mark each entry OK or MISS based on whether the directory exists.
+.PARAMETER MissingOnly
+  Only print entries whose directory is missing (implies -Check).
+.PARAMETER Unique
+  Skip case-insensitive duplicate directories within a scope.
+.EXAMPLE
+  paths
+.EXAMPLE
+  paths -Scope All -Check
+.EXAMPLE
+  paths -Scope User -MissingOnly
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Session', 'User', 'Machine', 'All')]
+    [string] $Scope = 'Session',
+
+    [switch] $Check,
+
+    [switch] $MissingOnly,
+
+    [switch] $Unique
+)
+
+if ($MissingOnly) {
+    $Check = $true
+}
+
+function Get-PathEntries {
+    param(
+        [AllowNull()]
+        [string] $Raw
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Raw)) {
+        return @()
+    }
+
+    $sep = [System.IO.Path]::PathSeparator
+    $Raw -split [regex]::Escape($sep) |
+        ForEach-Object { $_.Trim().Trim('"') } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+}
+
+function Write-PathList {
+    param(
+        [string] $Title,
+        [string[]] $Entries
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($Title)) {
+        Write-Host $Title -ForegroundColor Cyan
+    }
+
+    $i = 0
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+
+    foreach ($p in $Entries) {
+        if ($Unique -and -not $seen.Add($p)) {
+            continue
+        }
+
+        $exists = $false
+        try {
+            $exists = Test-Path -LiteralPath $p
+        }
+        catch {
+            $exists = $false
+        }
+
+        if ($MissingOnly -and $exists) {
+            continue
+        }
+
+        $i++
+        if ($Check) {
+            $mark = if ($exists) { 'OK  ' } else { 'MISS' }
+            '{0:D2}: [{1}] {2}' -f $i, $mark, $p
+        }
+        else {
+            '{0:D2}: {1}' -f $i, $p
+        }
+    }
+
+    if ($i -eq 0) {
+        Write-Host '(none)' -ForegroundColor DarkGray
+    }
+}
+
+switch ($Scope) {
+    'Session' {
+        Write-PathList -Title '' -Entries @(Get-PathEntries -Raw $env:Path)
+    }
+    'User' {
+        $raw = [Environment]::GetEnvironmentVariable('Path', 'User')
+        Write-PathList -Title 'User PATH' -Entries @(Get-PathEntries -Raw $raw)
+    }
+    'Machine' {
+        $raw = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        Write-PathList -Title 'Machine PATH' -Entries @(Get-PathEntries -Raw $raw)
+    }
+    'All' {
+        Write-PathList -Title 'Session PATH' -Entries @(Get-PathEntries -Raw $env:Path)
+        Write-Host ''
+        $userRaw = [Environment]::GetEnvironmentVariable('Path', 'User')
+        Write-PathList -Title 'User PATH' -Entries @(Get-PathEntries -Raw $userRaw)
+        Write-Host ''
+        $machineRaw = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        Write-PathList -Title 'Machine PATH' -Entries @(Get-PathEntries -Raw $machineRaw)
+    }
+}
