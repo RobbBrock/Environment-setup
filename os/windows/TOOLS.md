@@ -7,7 +7,7 @@ Not stored in git (too large / upstream-managed). Install on a new PC as needed:
 | Git for Windows | Winget `Git.Git` — then set `http.sslBackend=schannel` if Smart App Control is On |
 | PowerShell 7 | Winget `Microsoft.PowerShell` |
 | uv | `irm https://astral.sh/uv/install.ps1 \| iex` |
-| oh-my-posh | Winget `JanDeDobbeleer.OhMyPosh` |
+| oh-my-posh | Winget `JanDeDobbeleer.OhMyPosh` — **also ensured by setup** via `Ensure-OhMyPosh.ps1` (stable `~/.local/bin` binary + clears stale init cache) |
 | GitHub CLI (`gh`) | Winget `GitHub.cli` — **also ensured by setup** via `Ensure-GitHubCli.ps1` (install + user PATH) |
 | Python 3.x | python.org or Winget |
 | Scoop | https://scoop.sh |
@@ -16,6 +16,18 @@ Not stored in git (too large / upstream-managed). Install on a new PC as needed:
 | eza | Winget `eza-community.eza` — aliases `e` / `ea` / `et` in profile |
 
 After install, re-run `windows\setup.ps1` if needed and open a new `pwsh` window.
+
+### Repair Oh My Posh prompt only
+
+If the prompt dies with a missing `~/.local/bin/oh-my-posh.exe` or `Set-PoshContext` not found:
+
+```powershell
+pwsh -File .\os\windows\bin\Ensure-OhMyPosh.ps1 -Soft
+# or after setup:
+Ensure-OhMyPosh.ps1 -Soft
+```
+
+Then open a **new** terminal tab (do not re-source `$PROFILE` inside Warp).
 
 ### Repair GitHub CLI only
 
