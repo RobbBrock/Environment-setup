@@ -14,6 +14,42 @@ if (-not (Test-Path -LiteralPath $script:PwshExe)) {
 $global:PwshExe = $script:PwshExe
 #endregion
 
+#region Console UTF-8
+# PowerShell decodes external-tool stdout with [Console]::OutputEncoding when piping.
+# Default OEM (e.g. CP437) mojibakes Nerd Font icons from lsd/eza (lsda | bat -> ∩äò).
+# Keep $OutputEncoding aligned so native commands also emit UTF-8 on the pipe.
+try {
+    $utf8 = [System.Text.UTF8Encoding]::new($false)
+    if ([Console]::OutputEncoding.CodePage -ne 65001) {
+        [Console]::OutputEncoding = $utf8
+    }
+    if ([Console]::InputEncoding.CodePage -ne 65001) {
+        [Console]::InputEncoding = $utf8
+    }
+    $OutputEncoding = $utf8
+    # Match the Win32 console CP when interactive so child processes agree.
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected) {
+        try { chcp 65001 | Out-Null } catch { }
+    }
+}
+catch {
+    # Non-console hosts / redirected agents: skip quietly.
+}
+#endregion
+
+#region less / bat Nerd Font PUA
+# less >= 633 treats Unicode Private Use Area as binary and prints <U+F115> instead of
+# Nerd Font glyphs. bat pages through less by default, so lsda | bat shows escapes.
+# LESSUTFCHARDEF marks PUA ranges as printable (:p). See nerd-fonts wiki / less #275.
+if ([string]::IsNullOrWhiteSpace($env:LESSUTFCHARDEF)) {
+    # BMP PUA + supplementary PUA planes used by Nerd Fonts
+    $env:LESSUTFCHARDEF = 'e000-f8ff:p,f0000-ffffd:p,100000-10fffd:p'
+}
+if ([string]::IsNullOrWhiteSpace($env:LESSCHARSET)) {
+    $env:LESSCHARSET = 'utf-8'
+}
+#endregion
+
 #region PATH hygiene
 # Ensure ~/.local/bin is on PATH; drop blanks and case-insensitive duplicates for this session.
 function Repair-SessionPath {
@@ -512,11 +548,119 @@ function et {
     )
     & eza -l -h -T --git --icons=always @RemainingArguments
 }
+# Set-Alias cannot pass fixed args; use functions for lsd presets.
+# bat --style=-header-filename drops the STDIN header on pipes (keeps numbers/grid).
+# Pipe directly to & bat (native) — a PowerShell wrapper breaks pipeline binding with extra args.
+function Show-LsdAliasHelp {
+    @'
+lsd aliases (PowerShell profile)
+
+Usage:
+  lsda [FILE]... [lsd options]
+  lsdl [FILE]... [lsd options]
+  lsda --help
+  lsda -h
+
+Aliases:
+  lsda    lsd -la --group-directories-first | bat
+          long listing including hidden entries (dirs first, no STDIN header)
+  lsdl    lsd -l --group-directories-first | bat
+          long listing paged by bat (dirs first, no STDIN header)
+
+Options:
+  -Help, -h, --help
+          Show this aliases help and exit (does not run lsd --help).
+
+Notes:
+  Extra arguments are forwarded to lsd after the fixed flags.
+  Directories are always listed before files (--group-directories-first).
+  Pipe helpers use: bat --style=-header-filename (hides the STDIN header).
+  For native lsd help, run:  lsd --help
+  Related eza helpers: e, ea, et
+
+Examples:
+  lsda
+  lsda .\src
+  lsdl
+  lsdl .\src
+  lsda --tree --depth 2
+  lsda --help
+'@ | Write-Host
+}
+function lsda {
+    <#
+    .SYNOPSIS
+      lsd long listing including hidden files, paged through bat (lsd -la | bat).
+    .PARAMETER Help
+      Print lsda / lsd alias setup help and exit (also accepts --help and -h).
+    .EXAMPLE
+      lsda
+    .EXAMPLE
+      lsda --help
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('h')]
+        [switch] $Help,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    # PowerShell treats bare `--help` as a remaining arg, not -Help.
+    $helpTokens = @('--help', '-help', '-h', '/?', '/help')
+    if ($Help -or ($RemainingArguments | Where-Object { $_ -in $helpTokens })) {
+        Show-LsdAliasHelp
+        return
+    }
+    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+        Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
+        return
+    }
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=always
+}
+function lsdl {
+    <#
+    .SYNOPSIS
+      lsd long listing paged through bat (lsd -l | bat).
+    .PARAMETER Help
+      Print lsda / lsd alias setup help and exit (also accepts --help and -h).
+    .EXAMPLE
+      lsdl
+    .EXAMPLE
+      lsdl .\src
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('h')]
+        [switch] $Help,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    $helpTokens = @('--help', '-help', '-h', '/?', '/help')
+    if ($Help -or ($RemainingArguments | Where-Object { $_ -in $helpTokens })) {
+        Show-LsdAliasHelp
+        return
+    }
+    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+        Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
+        return
+    }
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=always
+}
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
     <#
     .SYNOPSIS
-      ripgrep with color, paged through bat.
+      ripgrep with color, paged through bat (no STDIN header).
     .EXAMPLE
       rgb test
     .EXAMPLE
@@ -534,7 +678,7 @@ function rgb {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & rg --color always @RemainingArguments | & bat --color always --paging=always
+    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=always
 }
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
