@@ -7,6 +7,7 @@
     uv is self-updated first (before tool upgrades) so later uv commands use the newest binary.
     .NET: each stable major via Microsoft.DotNet.SDK.<N>; any installed prerelease also
     refreshes Microsoft.DotNet.SDK.Preview (install fallback for VS/ARP registrations).
+    DotNet winget calls pin --source winget (skip flaky msstore) and retry timeouts.
 #>
 
 function Write-Section([string]$Name) {
@@ -285,41 +286,86 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
             } else {
                 # winget: 0 = success. Same numeric codes are reused for "already current"
                 # and "not installed under this id", so always inspect stdout/stderr text.
+                # Pin --source winget: DotNet SDK ids live in the community catalog. Querying
+                # all sources also hits msstore, which often times out (WinHttp 12002 /
+                # 0x80072ee2 / exit -2147012894) and produces false scare noise.
                 $wingetBenignCodes = @(-1978335189, -1978335212)
+                $wingetTransientCodes = @(-2147012894) # ERROR_INTERNET_TIMEOUT (0x80072EE2)
                 $allOk = $true
+
+                function Test-WingetAlreadyCurrent([string]$Text) {
+                    return $Text -match '(?i)no available upgrade|no applicable upgrade|no newer package|already (installed|up[- ]to[- ]date)'
+                }
+
+                function Test-WingetNotRegistered([string]$Text) {
+                    return $Text -match '(?i)no installed package found matching input criteria'
+                }
+
+                function Test-WingetTransientFailure([int]$Code, [string]$Text) {
+                    if ($wingetTransientCodes -contains $Code) { return $true }
+                    return $Text -match '(?i)operation timed out|WinHttpSendRequest:\s*12002|0x80072ee2|failed when searching source|the server name or address could not be resolved|internet timeout'
+                }
 
                 function Update-WingetDotNetSdk([string]$PackageId, [string]$Label) {
                     Write-Host "  Upgrading $PackageId ($Label)…" -ForegroundColor Cyan
-                    $upgradeOut = & winget upgrade --id $PackageId --exact --accept-package-agreements --accept-source-agreements 2>&1
-                    $upgradeOut | ForEach-Object { Write-Host $_ }
-                    $upgradeCode = $LASTEXITCODE
-                    $upgradeText = ($upgradeOut | Out-String)
+                    $maxAttempts = 3
+                    $upgradeCode = -1
+                    $upgradeText = ''
+                    $notRegistered = $false
 
-                    $upgradeOk = ($upgradeCode -eq 0) -or (
-                        $upgradeText -match '(?i)no available upgrade|no applicable upgrade|no newer package|already (installed|up[- ]to[- ]date)'
-                    )
-                    # Not registered with winget (common for VS/ARP SDK installs) → install path.
-                    $notRegistered = $upgradeText -match '(?i)no installed package found matching input criteria'
+                    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                        $upgradeOut = & winget upgrade --id $PackageId --exact --source winget --accept-package-agreements --accept-source-agreements 2>&1
+                        $upgradeOut | ForEach-Object { Write-Host $_ }
+                        $upgradeCode = $LASTEXITCODE
+                        $upgradeText = ($upgradeOut | Out-String)
+                        $notRegistered = Test-WingetNotRegistered $upgradeText
 
-                    if ($upgradeOk -and -not $notRegistered) {
-                        return $true
+                        if ((($upgradeCode -eq 0) -or (Test-WingetAlreadyCurrent $upgradeText)) -and -not $notRegistered) {
+                            return $true
+                        }
+                        if ($notRegistered) { break }
+
+                        if (Test-WingetTransientFailure -Code $upgradeCode -Text $upgradeText) {
+                            if ($attempt -lt $maxAttempts) {
+                                Write-Warning "Transient winget error for $PackageId (attempt $attempt/$maxAttempts, exit $upgradeCode). Retrying in 3s…"
+                                Start-Sleep -Seconds 3
+                                continue
+                            }
+                            Write-Warning "winget upgrade still transient-failing after $maxAttempts attempts (exit $upgradeCode); trying install fallback."
+                            break
+                        }
+
+                        break
                     }
 
-                    Write-Host "  winget upgrade exit $upgradeCode; trying winget install --id $PackageId" -ForegroundColor Yellow
-                    $installOut = & winget install --id $PackageId --exact --accept-package-agreements --accept-source-agreements 2>&1
-                    $installOut | ForEach-Object { Write-Host $_ }
-                    $installCode = $LASTEXITCODE
-                    $installText = ($installOut | Out-String)
-                    $installOk = ($installCode -eq 0) -or (
-                        $wingetBenignCodes -contains $installCode
-                    ) -or (
-                        $installText -match '(?i)already (installed|up[- ]to[- ]date)|no available upgrade|no applicable upgrade|no newer package|successfully installed'
-                    )
-                    if (-not $installOk) {
+                    Write-Host "  winget upgrade exit $upgradeCode; trying winget install --id $PackageId --source winget" -ForegroundColor Yellow
+                    $installOk = $false
+                    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                        $installOut = & winget install --id $PackageId --exact --source winget --accept-package-agreements --accept-source-agreements 2>&1
+                        $installOut | ForEach-Object { Write-Host $_ }
+                        $installCode = $LASTEXITCODE
+                        $installText = ($installOut | Out-String)
+                        $installOk = ($installCode -eq 0) -or (
+                            $wingetBenignCodes -contains $installCode
+                        ) -or (
+                            Test-WingetAlreadyCurrent $installText
+                        ) -or (
+                            $installText -match '(?i)successfully installed'
+                        )
+                        if ($installOk) { return $true }
+
+                        if (Test-WingetTransientFailure -Code $installCode -Text $installText) {
+                            if ($attempt -lt $maxAttempts) {
+                                Write-Warning "Transient winget install error for $PackageId (attempt $attempt/$maxAttempts, exit $installCode). Retrying in 3s…"
+                                Start-Sleep -Seconds 3
+                                continue
+                            }
+                        }
                         Write-Warning "Failed to upgrade/install $PackageId (exit $installCode)."
                         return $false
                     }
-                    return $true
+                    Write-Warning "Failed to upgrade/install $PackageId after retries."
+                    return $false
                 }
 
                 foreach ($major in $stableMajors) {

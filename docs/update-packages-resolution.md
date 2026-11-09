@@ -76,6 +76,28 @@ Fixes:
 
 After pull on macOS, re-run setup or copy the updated `zshrc` to `~/.zshrc` and open a new shell.
 
+## 2026-11-09 Windows .NET Preview winget / msstore timeout
+
+Symptoms during `update-packages` .NET section:
+
+```text
+Upgrading Microsoft.DotNet.SDK.Preview (preview/RC channel)…
+Failed when searching source: msstore
+WinHttpSendRequest: 12002: The operation timed out
+0x80072ee2 / exit -2147012894
+winget upgrade exit …; trying winget install --id Microsoft.DotNet.SDK.Preview
+No available upgrade found.
+```
+
+Root cause: winget searched **all** sources. `Microsoft.DotNet.SDK.*` packages live in the **winget** community catalog; the parallel **msstore** probe often times out. SDKs were already current (install fallback reported no upgrade), but the timeout looked like a real .NET failure and the summary still printed OK after fallback.
+
+Fix in `os/windows/bin/update-packages.ps1`:
+
+- Pin DotNet `winget upgrade` / `install` to `--source winget` (skip msstore).
+- Retry transient network/timeout failures (up to 3 attempts) before install fallback / FAIL.
+
+After pull, re-run Windows setup or copy `os/windows/bin/update-packages.ps1` to the installed `update-packages` location so the next run picks up the fix.
+
 ## Related docs
 
 - [macos-baseline.md](macos-baseline.md)
