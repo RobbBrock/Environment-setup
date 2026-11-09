@@ -549,30 +549,70 @@ function et {
     & eza -l -h -T --git --icons=always @RemainingArguments
 }
 # Set-Alias cannot pass fixed args; use a function for lsd -la.
+# Shared bat flags for stdin pipes: drop header-filename so "STDIN" is not shown.
+# bat --style=-header-filename subtracts from the default style (keeps numbers/grid).
+# Must accept pipeline input — bare `| function` does not forward stdin to & bat.
+function Invoke-BatPipe {
+    [CmdletBinding()]
+    param(
+        [Parameter(ValueFromPipeline = $true)]
+        [object] $InputObject,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    begin {
+        if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+            Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+            $script:__BatPipeSkip = $true
+            return
+        }
+        $script:__BatPipeSkip = $false
+        $script:__BatPipeLines = [System.Collections.Generic.List[string]]::new()
+    }
+    process {
+        if ($script:__BatPipeSkip) { return }
+        if ($null -ne $InputObject) {
+            [void]$script:__BatPipeLines.Add([string]$InputObject)
+        }
+    }
+    end {
+        if ($script:__BatPipeSkip) { return }
+        $script:__BatPipeLines | & bat --style=-header-filename @RemainingArguments
+    }
+}
 function Show-LsdAliasHelp {
     @'
 lsd aliases (PowerShell profile)
 
 Usage:
   lsda [FILE]... [lsd options]
+  lsdl [FILE]... [lsd options]
   lsda --help
   lsda -h
 
 Aliases:
-  lsda    lsd -la   long listing including hidden entries
+  lsda    lsd -la --group-directories-first
+          long listing including hidden entries (dirs first)
+  lsdl    lsd -l --group-directories-first | bat
+          long listing paged by bat (dirs first, no STDIN header)
 
 Options:
   -Help, -h, --help
           Show this aliases help and exit (does not run lsd --help).
 
 Notes:
-  Extra arguments are forwarded to lsd after -la.
+  Extra arguments are forwarded to lsd after the fixed flags.
+  Directories are always listed before files (--group-directories-first).
+  Pipe helpers use: bat --style=-header-filename (hides the STDIN header).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et
 
 Examples:
   lsda
   lsda .\src
+  lsdl
+  lsdl .\src
   lsda --tree --depth 2
   lsda --help
 '@ | Write-Host
@@ -606,13 +646,48 @@ function lsda {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
-    & lsd -l -a @RemainingArguments
+    & lsd -l -a --group-directories-first @RemainingArguments
+}
+function lsdl {
+    <#
+    .SYNOPSIS
+      lsd long listing paged through bat (lsd -l | bat).
+    .PARAMETER Help
+      Print lsda / lsd alias setup help and exit (also accepts --help and -h).
+    .EXAMPLE
+      lsdl
+    .EXAMPLE
+      lsdl .\src
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('h')]
+        [switch] $Help,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    $helpTokens = @('--help', '-help', '-h', '/?', '/help')
+    if ($Help -or ($RemainingArguments | Where-Object { $_ -in $helpTokens })) {
+        Show-LsdAliasHelp
+        return
+    }
+    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+        Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
+        return
+    }
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    # --style=-header-filename: keep default decorations, drop the STDIN header line.
+    & lsd -l --group-directories-first @RemainingArguments | Invoke-BatPipe --paging=always
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
     <#
     .SYNOPSIS
-      ripgrep with color, paged through bat.
+      ripgrep with color, paged through bat (no STDIN header).
     .EXAMPLE
       rgb test
     .EXAMPLE
@@ -630,7 +705,7 @@ function rgb {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & rg --color always @RemainingArguments | & bat --color always --paging=always
+    & rg --color always @RemainingArguments | Invoke-BatPipe --color always --paging=always
 }
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
