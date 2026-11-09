@@ -548,39 +548,9 @@ function et {
     )
     & eza -l -h -T --git --icons=always @RemainingArguments
 }
-# Set-Alias cannot pass fixed args; use a function for lsd -la.
-# Shared bat flags for stdin pipes: drop header-filename so "STDIN" is not shown.
-# bat --style=-header-filename subtracts from the default style (keeps numbers/grid).
-# Must accept pipeline input — bare `| function` does not forward stdin to & bat.
-function Invoke-BatPipe {
-    [CmdletBinding()]
-    param(
-        [Parameter(ValueFromPipeline = $true)]
-        [object] $InputObject,
-
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [object[]] $RemainingArguments
-    )
-    begin {
-        if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-            Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
-            $script:__BatPipeSkip = $true
-            return
-        }
-        $script:__BatPipeSkip = $false
-        $script:__BatPipeLines = [System.Collections.Generic.List[string]]::new()
-    }
-    process {
-        if ($script:__BatPipeSkip) { return }
-        if ($null -ne $InputObject) {
-            [void]$script:__BatPipeLines.Add([string]$InputObject)
-        }
-    }
-    end {
-        if ($script:__BatPipeSkip) { return }
-        $script:__BatPipeLines | & bat --style=-header-filename @RemainingArguments
-    }
-}
+# Set-Alias cannot pass fixed args; use functions for lsd presets.
+# bat --style=-header-filename drops the STDIN header on pipes (keeps numbers/grid).
+# Pipe directly to & bat (native) — a PowerShell wrapper breaks pipeline binding with extra args.
 function Show-LsdAliasHelp {
     @'
 lsd aliases (PowerShell profile)
@@ -650,8 +620,7 @@ function lsda {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    # --style=-header-filename via Invoke-BatPipe: drop the STDIN header line.
-    & lsd -l -a --group-directories-first @RemainingArguments | Invoke-BatPipe --paging=always
+    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=always
 }
 function lsdl {
     <#
@@ -685,8 +654,7 @@ function lsdl {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    # --style=-header-filename: keep default decorations, drop the STDIN header line.
-    & lsd -l --group-directories-first @RemainingArguments | Invoke-BatPipe --paging=always
+    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=always
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
@@ -710,7 +678,7 @@ function rgb {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & rg --color always @RemainingArguments | Invoke-BatPipe --color always --paging=always
+    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=always
 }
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
