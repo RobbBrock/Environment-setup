@@ -14,6 +14,29 @@ if (-not (Test-Path -LiteralPath $script:PwshExe)) {
 $global:PwshExe = $script:PwshExe
 #endregion
 
+#region Console UTF-8
+# PowerShell decodes external-tool stdout with [Console]::OutputEncoding when piping.
+# Default OEM (e.g. CP437) mojibakes Nerd Font icons from lsd/eza (lsda | bat -> ∩äò).
+# Keep $OutputEncoding aligned so native commands also emit UTF-8 on the pipe.
+try {
+    $utf8 = [System.Text.UTF8Encoding]::new($false)
+    if ([Console]::OutputEncoding.CodePage -ne 65001) {
+        [Console]::OutputEncoding = $utf8
+    }
+    if ([Console]::InputEncoding.CodePage -ne 65001) {
+        [Console]::InputEncoding = $utf8
+    }
+    $OutputEncoding = $utf8
+    # Match the Win32 console CP when interactive so child processes agree.
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected) {
+        try { chcp 65001 | Out-Null } catch { }
+    }
+}
+catch {
+    # Non-console hosts / redirected agents: skip quietly.
+}
+#endregion
+
 #region PATH hygiene
 # Ensure ~/.local/bin is on PATH; drop blanks and case-insensitive duplicates for this session.
 function Repair-SessionPath {
