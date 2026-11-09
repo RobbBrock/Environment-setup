@@ -37,6 +37,19 @@ catch {
 }
 #endregion
 
+#region less / bat Nerd Font PUA
+# less >= 633 treats Unicode Private Use Area as binary and prints <U+F115> instead of
+# Nerd Font glyphs. bat pages through less by default, so lsda | bat shows escapes.
+# LESSUTFCHARDEF marks PUA ranges as printable (:p). See nerd-fonts wiki / less #275.
+if ([string]::IsNullOrWhiteSpace($env:LESSUTFCHARDEF)) {
+    # BMP PUA + supplementary PUA planes used by Nerd Fonts
+    $env:LESSUTFCHARDEF = 'e000-f8ff:p,f0000-ffffd:p,100000-10fffd:p'
+}
+if ([string]::IsNullOrWhiteSpace($env:LESSCHARSET)) {
+    $env:LESSCHARSET = 'utf-8'
+}
+#endregion
+
 #region PATH hygiene
 # Ensure ~/.local/bin is on PATH; drop blanks and case-insensitive duplicates for this session.
 function Repair-SessionPath {
