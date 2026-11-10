@@ -551,6 +551,10 @@ function et {
 # Set-Alias cannot pass fixed args; use functions for lsd presets.
 # bat --style=-header-filename drops the STDIN header on pipes (keeps numbers/grid).
 # Pipe directly to & bat (native) — a PowerShell wrapper breaks pipeline binding with extra args.
+# Paging: auto + less -RFX — page only when taller than the viewport; -F quits if one
+# screen, -X skips alt-screen init/deinit so output stays in the terminal block after q,
+# -R keeps ANSI colors.
+$script:BatPipePager = 'less -RFX'
 function Show-LsdAliasHelp {
     @'
 lsd aliases (PowerShell profile)
@@ -562,10 +566,10 @@ Usage:
   lsda -h
 
 Aliases:
-  lsda    lsd -la --group-directories-first | bat
+  lsda    lsd -la --group-directories-first | bat --paging=auto --pager "less -RFX"
           long listing including hidden entries (dirs first, no STDIN header)
-  lsdl    lsd -l --group-directories-first | bat
-          long listing paged by bat (dirs first, no STDIN header)
+  lsdl    lsd -l --group-directories-first | bat --paging=auto --pager "less -RFX"
+          long listing; pages only when taller than the viewport (output stays after q)
 
 Options:
   -Help, -h, --help
@@ -574,7 +578,8 @@ Options:
 Notes:
   Extra arguments are forwarded to lsd after the fixed flags.
   Directories are always listed before files (--group-directories-first).
-  Pipe helpers use: bat --style=-header-filename (hides the STDIN header).
+  Pipe helpers use: bat --style=-header-filename --paging=auto --pager "less -RFX"
+  (hides STDIN header; short output prints in-place; long output pages without wiping scrollback).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et
 
@@ -620,7 +625,7 @@ function lsda {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=always
+    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=auto --pager $script:BatPipePager
 }
 function lsdl {
     <#
@@ -654,7 +659,7 @@ function lsdl {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=always
+    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=auto --pager $script:BatPipePager
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
@@ -678,7 +683,7 @@ function rgb {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=always
+    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=auto --pager $script:BatPipePager
 }
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
