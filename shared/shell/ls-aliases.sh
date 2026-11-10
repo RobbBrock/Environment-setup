@@ -3,6 +3,18 @@
 #   e / ea / et (eza), lsda / lsdl (lsd | bat), rgb (rg | bat)
 # Installed to ~/.config/environment-setup/shell/ by os/*/setup.sh and sourced from profiles.
 
+# less >= 633 treats Unicode Private Use Area as binary and prints <U+F115>
+# instead of Nerd Font glyphs. bat pages through less by default, so lsda|bat
+# shows escapes. LESSUTFCHARDEF marks PUA ranges as printable (:p).
+# Parity with os/windows/profile Microsoft.PowerShell_profile.ps1 (LESSUTFCHARDEF).
+# See nerd-fonts wiki / less issue #275.
+if [ -z "${LESSUTFCHARDEF:-}" ]; then
+  export LESSUTFCHARDEF='e000-f8ff:p,f0000-ffffd:p,100000-10fffd:p'
+fi
+if [ -z "${LESSCHARSET:-}" ]; then
+  export LESSCHARSET=utf-8
+fi
+
 # Debian/Ubuntu ship bat as batcat.
 if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
   alias bat='batcat'
@@ -46,6 +58,7 @@ Notes:
   Piping to bat is not a TTY, so lsd must use --color=always --icon=always
   (auto would strip colors and Nerd Font icons). bat uses --color=always;
   less -RFX keeps ANSI via -R.
+  LESSUTFCHARDEF marks Nerd Font PUA as printable so less does not show <U+F115>.
   On Debian/Ubuntu, bat may be batcat (alias bat=batcat is set when needed).
   Related eza helpers: e, ea, et
   Related: rgb (rg --color always | bat)
