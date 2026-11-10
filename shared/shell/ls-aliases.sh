@@ -31,6 +31,19 @@ _env_setup_bat() {
   fi
 }
 
+# bat 0.25+ accepts --style=-header-filename (disable one component).
+# Ubuntu 24.04 ships bat 0.24 which rejects that and errors — fall back.
+_env_setup_bat_pipe_style() {
+  if [ -z "${_ENV_SETUP_BAT_PIPE_STYLE:-}" ]; then
+    if _env_setup_bat --help 2>&1 | grep -qF -- '-header-filename'; then
+      _ENV_SETUP_BAT_PIPE_STYLE='-header-filename'
+    else
+      _ENV_SETUP_BAT_PIPE_STYLE='numbers,grid'
+    fi
+  fi
+  printf '%s' "${_ENV_SETUP_BAT_PIPE_STYLE}"
+}
+
 # eza (modern ls) — e / ea / et
 if command -v eza >/dev/null 2>&1; then
   alias e='eza'
@@ -88,7 +101,7 @@ lsda() {
   fi
   # Pipe is not a TTY: force color + icons (match eza --icons=always).
   command lsd -l -a --group-directories-first --color=always --icon=always "$@" \
-    | _env_setup_bat --style=-header-filename --color=always --paging=auto --pager "less -RFX"
+    | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color=always --paging=auto --pager "less -RFX"
 }
 
 lsdl() {
@@ -107,7 +120,7 @@ lsdl() {
     return 127
   fi
   command lsd -l --group-directories-first --color=always --icon=always "$@" \
-    | _env_setup_bat --style=-header-filename --color=always --paging=auto --pager "less -RFX"
+    | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color=always --paging=auto --pager "less -RFX"
 }
 
 # ripgrep with color, paged through bat (parity with Windows rgb)
@@ -120,5 +133,5 @@ rgb() {
     printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
     return 127
   fi
-  command rg --color always "$@" | _env_setup_bat --style=-header-filename --color always --paging=auto --pager "less -RFX"
+  command rg --color always "$@" | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color always --paging=auto --pager "less -RFX"
 }
