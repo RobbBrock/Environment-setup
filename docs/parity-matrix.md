@@ -13,4 +13,5 @@
 | VS Code CLI | desktop/winget | arch-aware | darwin arch | opt-in arm64 |
 | download-zscout | ps1 | shared/bin | shared/bin | shared/bin |
 | bashrc overlays | n/a | WSL overlay | optional | optional |
-| eza (`e` / `ea` / `et`) | winget + pwsh aliases | apt + bashrc | brew + zshrc | apt + bashrc |
+| eza (`e` / `ea` / `et`) | winget + pwsh aliases | apt + shared `ls-aliases.sh` | brew + shared `ls-aliases.sh` | apt + shared `ls-aliases.sh` |
+| lsd (`lsda` / `lsdl`) + `rgb` | scoop/winget + pwsh functions | apt + shared `ls-aliases.sh` (bat/batcat) | brew + shared `ls-aliases.sh` | apt + shared `ls-aliases.sh` |
