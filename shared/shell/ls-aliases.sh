@@ -1,0 +1,107 @@
+# shellcheck shell=bash
+# Shared list helpers for bash/zsh — parity with Windows PowerShell profile:
+#   e / ea / et (eza), lsda / lsdl (lsd | bat), rgb (rg | bat)
+# Installed to ~/.config/environment-setup/shell/ by os/*/setup.sh and sourced from profiles.
+
+# Debian/Ubuntu ship bat as batcat.
+if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
+  alias bat='batcat'
+fi
+
+_env_setup_bat() {
+  if command -v bat >/dev/null 2>&1; then
+    command bat "$@"
+  elif command -v batcat >/dev/null 2>&1; then
+    command batcat "$@"
+  else
+    printf '%s\n' 'bat not found on PATH (install bat, or batcat on Debian/Ubuntu)' >&2
+    return 127
+  fi
+}
+
+# eza (modern ls) — e / ea / et
+if command -v eza >/dev/null 2>&1; then
+  alias e='eza'
+  alias ea='eza -l -h -a --git --icons=always'
+  alias et='eza -l -h -T --git --icons=always'
+fi
+
+_env_setup_lsd_help() {
+  cat <<'EOF'
+lsd aliases (bash/zsh — Environment-setup)
+
+Usage:
+  lsda [FILE]... [lsd options]
+  lsdl [FILE]... [lsd options]
+  lsda --help
+
+Aliases:
+  lsda    lsd -la --group-directories-first | bat --paging=auto --pager "less -RFX"
+          long listing including hidden entries (dirs first, no STDIN header)
+  lsdl    lsd -l --group-directories-first | bat --paging=auto --pager "less -RFX"
+          long listing; pages only when taller than the viewport (output stays after q)
+
+Notes:
+  Extra arguments are forwarded to lsd after the fixed flags.
+  Pipe helpers use: bat --style=-header-filename --paging=auto --pager "less -RFX"
+  On Debian/Ubuntu, bat may be batcat (alias bat=batcat is set when needed).
+  Related eza helpers: e, ea, et
+  Related: rgb (rg --color always | bat)
+
+Examples:
+  lsda
+  lsda ~/src
+  lsdl
+  lsdl --tree --depth 2
+EOF
+}
+
+lsda() {
+  case "${1:-}" in
+    -h | --help | -help | -\?)
+      _env_setup_lsd_help
+      return 0
+      ;;
+  esac
+  if ! command -v lsd >/dev/null 2>&1; then
+    printf '%s\n' 'lsd not found on PATH (sudo apt install lsd, or brew/cargo install lsd)' >&2
+    return 127
+  fi
+  if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
+    printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
+    return 127
+  fi
+  # shellcheck disable=SC2086
+  command lsd -l -a --group-directories-first "$@" | _env_setup_bat --style=-header-filename --paging=auto --pager "less -RFX"
+}
+
+lsdl() {
+  case "${1:-}" in
+    -h | --help | -help | -\?)
+      _env_setup_lsd_help
+      return 0
+      ;;
+  esac
+  if ! command -v lsd >/dev/null 2>&1; then
+    printf '%s\n' 'lsd not found on PATH (sudo apt install lsd, or brew/cargo install lsd)' >&2
+    return 127
+  fi
+  if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
+    printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
+    return 127
+  fi
+  command lsd -l --group-directories-first "$@" | _env_setup_bat --style=-header-filename --paging=auto --pager "less -RFX"
+}
+
+# ripgrep with color, paged through bat (parity with Windows rgb)
+rgb() {
+  if ! command -v rg >/dev/null 2>&1; then
+    printf '%s\n' 'rg (ripgrep) not found on PATH' >&2
+    return 127
+  fi
+  if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
+    printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
+    return 127
+  fi
+  command rg --color always "$@" | _env_setup_bat --style=-header-filename --color always --paging=auto --pager "less -RFX"
+}

@@ -6,6 +6,11 @@ if [ -d "$HOME/.local/bin" ]; then
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac
 fi
 
+if [ -f "$HOME/.config/environment-setup/env.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.config/environment-setup/env.sh"
+fi
+
 if [ -f "$HOME/.config/environment-setup/secrets.env" ]; then
   set -a
   # shellcheck disable=SC1091
@@ -30,11 +35,13 @@ fi
 alias ll='ls -alF'
 alias la='ls -A'
 alias l='ls -CF'
-# eza (modern ls) — parity with Windows pwsh: e / ea / et
-if command -v eza >/dev/null 2>&1; then
-  alias e='eza'
-  alias ea='eza -l -h -a --git --icons=always'
-  alias et='eza -l -h -T --git --icons=always'
+# eza / lsd / bat helpers — parity with Windows pwsh: e ea et lsda lsdl rgb
+if [ -f "$HOME/.config/environment-setup/shell/ls-aliases.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.config/environment-setup/shell/ls-aliases.sh"
+elif [ -n "${ENV_SETUP_ROOT:-}" ] && [ -f "$ENV_SETUP_ROOT/shared/shell/ls-aliases.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$ENV_SETUP_ROOT/shared/shell/ls-aliases.sh"
 fi
 
 _path_prepend() {

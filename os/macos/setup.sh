@@ -65,6 +65,17 @@ if [ -d "${REPO_ROOT}/shared/bin" ]; then
   done
 fi
 
+# Shared shell snippets (eza/lsd/bat aliases for bash/zsh)
+if [ -d "${REPO_ROOT}/shared/shell" ]; then
+  mkdir -p "${HOME}/.config/environment-setup/shell"
+  for f in "${REPO_ROOT}/shared/shell"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    cp -a "$f" "${HOME}/.config/environment-setup/shell/${base}"
+    echo "  shell ${base}"
+  done
+fi
+
 # Oh My Posh shared quick-term theme (same prompt on macOS / Linux / Windows)
 if [[ -f "${REPO_ROOT}/shared/oh-my-posh/quick-term.omp.json" ]]; then
   mkdir -p "${HOME}/.config/oh-my-posh"
