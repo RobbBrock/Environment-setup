@@ -566,9 +566,9 @@ Usage:
   lsda -h
 
 Aliases:
-  lsda    lsd -la --group-directories-first | bat --paging=auto --pager "less -RFX"
+  lsda    lsd -la --group-directories-first --color=always --icon=always | bat ...
           long listing including hidden entries (dirs first, no STDIN header)
-  lsdl    lsd -l --group-directories-first | bat --paging=auto --pager "less -RFX"
+  lsdl    lsd -l --group-directories-first --color=always --icon=always | bat ...
           long listing; pages only when taller than the viewport (output stays after q)
 
 Options:
@@ -578,7 +578,10 @@ Options:
 Notes:
   Extra arguments are forwarded to lsd after the fixed flags.
   Directories are always listed before files (--group-directories-first).
-  Pipe helpers use: bat --style=-header-filename --paging=auto --pager "less -RFX"
+  Piping to bat is not a TTY, so lsd uses --color=always --icon=always
+  (auto would strip colors and Nerd Font icons). bat uses --color=always;
+  less -RFX keeps ANSI via -R.
+  Pipe helpers: bat --style=-header-filename --color=always --paging=auto --pager "less -RFX"
   (hides STDIN header; short output prints in-place; long output pages without wiping scrollback).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et
@@ -625,7 +628,8 @@ function lsda {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l -a --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=auto --pager $script:BatPipePager
+    # Pipe is not a TTY: force color + icons (match eza --icons=always).
+    & lsd -l -a --group-directories-first --color=always --icon=always @RemainingArguments | & bat --style=-header-filename --color=always --paging=auto --pager $script:BatPipePager
 }
 function lsdl {
     <#
@@ -659,7 +663,7 @@ function lsdl {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l --group-directories-first @RemainingArguments | & bat --style=-header-filename --paging=auto --pager $script:BatPipePager
+    & lsd -l --group-directories-first --color=always --icon=always @RemainingArguments | & bat --style=-header-filename --color=always --paging=auto --pager $script:BatPipePager
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {

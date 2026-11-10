@@ -36,14 +36,16 @@ Usage:
   lsda --help
 
 Aliases:
-  lsda    lsd -la --group-directories-first | bat --paging=auto --pager "less -RFX"
+  lsda    lsd -la --group-directories-first --color=always --icon=always | bat ...
           long listing including hidden entries (dirs first, no STDIN header)
-  lsdl    lsd -l --group-directories-first | bat --paging=auto --pager "less -RFX"
+  lsdl    lsd -l --group-directories-first --color=always --icon=always | bat ...
           long listing; pages only when taller than the viewport (output stays after q)
 
 Notes:
   Extra arguments are forwarded to lsd after the fixed flags.
-  Pipe helpers use: bat --style=-header-filename --paging=auto --pager "less -RFX"
+  Piping to bat is not a TTY, so lsd must use --color=always --icon=always
+  (auto would strip colors and Nerd Font icons). bat uses --color=always;
+  less -RFX keeps ANSI via -R.
   On Debian/Ubuntu, bat may be batcat (alias bat=batcat is set when needed).
   Related eza helpers: e, ea, et
   Related: rgb (rg --color always | bat)
@@ -71,8 +73,9 @@ lsda() {
     printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
     return 127
   fi
-  # shellcheck disable=SC2086
-  command lsd -l -a --group-directories-first "$@" | _env_setup_bat --style=-header-filename --paging=auto --pager "less -RFX"
+  # Pipe is not a TTY: force color + icons (match eza --icons=always).
+  command lsd -l -a --group-directories-first --color=always --icon=always "$@" \
+    | _env_setup_bat --style=-header-filename --color=always --paging=auto --pager "less -RFX"
 }
 
 lsdl() {
@@ -90,7 +93,8 @@ lsdl() {
     printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
     return 127
   fi
-  command lsd -l --group-directories-first "$@" | _env_setup_bat --style=-header-filename --paging=auto --pager "less -RFX"
+  command lsd -l --group-directories-first --color=always --icon=always "$@" \
+    | _env_setup_bat --style=-header-filename --color=always --paging=auto --pager "less -RFX"
 }
 
 # ripgrep with color, paged through bat (parity with Windows rgb)
