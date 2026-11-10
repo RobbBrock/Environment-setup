@@ -50,6 +50,8 @@ ensure-gh-auth   # imports Windows token into WSL when possible
 
 Or put a PAT in `secrets.env` (never commit it).
 
+**Inherited `GH_TOKEN`:** Windows may inject `GH_TOKEN`/`GITHUB_TOKEN` into WSL for a different account. The WSL overlay (`os/ubuntu/profile/overlays/wsl.sh`) unsets those and re-exports tokens from `gh auth token` so `~/.config/gh` wins. After changing Windows accounts, re-run `ensure-gh-auth` (or `gh auth login`) inside WSL.
+
 ### Remote hosts (e.g. Raspberry Pi `pibtcnode`)
 
 Windows and a remote Pi keep **separate** `gh` logins. WSL token import does **not** apply over SSH.
