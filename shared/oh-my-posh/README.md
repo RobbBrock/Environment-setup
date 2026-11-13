@@ -43,7 +43,7 @@ OS setup scripts copy the theme to:
 | `~/.config/oh-my-posh/config.omp.json` | Legacy alias (same content) |
 | Windows: `…/Documents/PowerShell/my-theme.omp.json` | PowerShell profile primary path |
 | `/etc/oh-my-posh/quick-term.omp.json` | System copy (after root installer) |
-| `/root/.config/oh-my-posh/…` | Root home copy (after root installer) |
+| `/root/.config/oh-my-posh/…` (Linux) or `/var/root/.config/oh-my-posh/…` (macOS) | Root home copy (after root installer) |
 
 `os/windows/profile/my-theme.omp.json` in git should match this shared file.
 
@@ -94,9 +94,10 @@ Do not refresh PowerShell via `. $PROFILE` inside Warp after Oh My Posh changes.
 oh-my-posh print primary --config ~/.config/oh-my-posh/quick-term.omp.json --plain
 
 # Root / elevated (should include Elevated)
-sudo oh-my-posh print primary --config /root/.config/oh-my-posh/quick-term.omp.json --plain
+# Linux: /root  ·  macOS: /var/root  ·  always: /etc/oh-my-posh/quick-term.omp.json
+sudo oh-my-posh print primary --config /etc/oh-my-posh/quick-term.omp.json --plain
 # or after install-root-prompt.sh:
-sudo bash --noprofile -i -c 'oh-my-posh print primary --config /root/.config/oh-my-posh/quick-term.omp.json --plain' | grep Elevated
+sudo bash --noprofile -i -c 'oh-my-posh print primary --config /etc/oh-my-posh/quick-term.omp.json --plain' | grep Elevated
 ```
 
 Windows: open an **Administrator** PowerShell tab to see **Elevated**.
