@@ -170,9 +170,9 @@ Otherwise they search configs in this order, then fall back to bare `oh-my-posh 
 
 - Shared init → `/usr/local/share/environment-setup/oh-my-posh-init-interactive.sh`
 - Symlink → `/usr/local/bin/oh-my-posh` (if needed)
-- Theme → `/root/.config/oh-my-posh/` and `/etc/oh-my-posh/`
-- Snippets in `/root/.bashrc`, `/etc/bash.bashrc`, `/etc/profile.d/zz-environment-setup-omp.sh`
-- On macOS also `/etc/zshrc` and `/var/root/.zshrc`
+- Theme → `/etc/oh-my-posh/` plus root home config (`/root` on Linux, `/var/root` on macOS — never hardcode Linux `/root` on Darwin sealed volumes)
+- Snippets in root `.bashrc`, `/etc/bash.bashrc`, `/etc/profile.d/zz-environment-setup-omp.sh` (Linux)
+- On macOS also `/etc/zshrc` and `/var/root/.zshrc` / `/var/root/.bashrc`
 
 ```bash
 # From repo root (needs sudo)
@@ -183,10 +183,10 @@ sudo -s
 # expect quick-term + hostname + Elevated between OS icon and name; id -u → 0
 ```
 
-Non-interactive check:
+Non-interactive check (portable path):
 
 ```bash
-sudo bash --noprofile -i -c 'oh-my-posh print primary --config /root/.config/oh-my-posh/quick-term.omp.json --plain' | grep Elevated
+sudo bash --noprofile -i -c 'oh-my-posh print primary --config /etc/oh-my-posh/quick-term.omp.json --plain' | grep Elevated
 ```
 
 ### Apply after clone or theme edits

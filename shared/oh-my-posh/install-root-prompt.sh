@@ -45,6 +45,22 @@ if [[ -n "${OMP_BIN}" && "${OMP_BIN}" != "/usr/local/bin/oh-my-posh" ]]; then
   echo "  linked /usr/local/bin/oh-my-posh -> ${OMP_BIN}"
 fi
 
+# Root home differs by OS. macOS uses /var/root; modern sealed volumes have no writable /root.
+detect_root_home() {
+  case "$(uname -s)" in
+    Darwin)
+      local h=""
+      h="$(dscl . -read /Users/root NFSHomeDirectory 2>/dev/null | awk '{print $2; exit}')"
+      printf '%s\n' "${h:-/var/root}"
+      ;;
+    *)
+      printf '%s\n' "/root"
+      ;;
+  esac
+}
+ROOT_HOME="$(detect_root_home)"
+echo "  root home -> ${ROOT_HOME}"
+
 # Theme readable by root (copy into /etc if user theme exists)
 THEME_SRC=""
 for c in \
@@ -60,11 +76,11 @@ if [[ -n "${THEME_SRC}" ]]; then
   mkdir -p /etc/oh-my-posh
   cp -f "${THEME_SRC}" /etc/oh-my-posh/quick-term.omp.json
   chmod 644 /etc/oh-my-posh/quick-term.omp.json
-  # Prefer system theme for root by ensuring /root config points at it
-  mkdir -p /root/.config/oh-my-posh
-  cp -f /etc/oh-my-posh/quick-term.omp.json /root/.config/oh-my-posh/quick-term.omp.json
-  cp -f /etc/oh-my-posh/quick-term.omp.json /root/.config/oh-my-posh/config.omp.json
-  echo "  theme -> /root/.config/oh-my-posh/quick-term.omp.json"
+  # Prefer system theme for root by ensuring root-home config points at it
+  mkdir -p "${ROOT_HOME}/.config/oh-my-posh"
+  cp -f /etc/oh-my-posh/quick-term.omp.json "${ROOT_HOME}/.config/oh-my-posh/quick-term.omp.json"
+  cp -f /etc/oh-my-posh/quick-term.omp.json "${ROOT_HOME}/.config/oh-my-posh/config.omp.json"
+  echo "  theme -> ${ROOT_HOME}/.config/oh-my-posh/quick-term.omp.json"
 fi
 
 SNIPPET=$(cat <<EOF
@@ -110,16 +126,15 @@ install_snippet() {
 # Linux / WSL / Pi: bash
 if [[ -f /etc/bash.bashrc ]] || [[ "$(uname -s)" != "Darwin" ]]; then
   install_snippet /etc/bash.bashrc
-  install_snippet /root/.bashrc
+  install_snippet "${ROOT_HOME}/.bashrc"
 fi
 
-# macOS: zsh system + root home
+# macOS: zsh system + root home (/var/root, not Linux /root)
 if [[ "$(uname -s)" == "Darwin" ]]; then
   install_snippet /etc/zshrc
-  # root on macOS uses /var/root
-  install_snippet /var/root/.zshrc
+  install_snippet "${ROOT_HOME}/.zshrc"
   # bash sudo -s still possible
-  install_snippet /var/root/.bashrc 2>/dev/null || install_snippet /var/root/.bashrc
+  install_snippet "${ROOT_HOME}/.bashrc"
 fi
 
 # profile.d for login shells (Linux)
