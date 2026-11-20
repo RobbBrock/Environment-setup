@@ -695,6 +695,26 @@ Set-Alias path ShowPath
 Set-Alias show-path ShowPath
 Set-Alias clear-temp Clear-Temp
 Set-Alias claude-code C:\Users\robb_\.local\bin\claude.exe
+# GitHub Copilot desktop app (not CLI). Bare `copilot` is GitHub.Copilot CLI on PATH.
+function copilot-app {
+    <#
+    .SYNOPSIS
+      Launch the GitHub Copilot desktop app (GitHub.CopilotApp).
+    .DESCRIPTION
+      Starts github.exe from the per-user Copilot App install. Does not invoke the
+      Copilot CLI (`copilot` / WinGet Links), npm shim, or VS Code copilot-shim.
+    .EXAMPLE
+      copilot-app
+    #>
+    [CmdletBinding()]
+    param()
+    $exe = Join-Path $env:LOCALAPPDATA 'Programs\GitHub Copilot\github.exe'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Write-Error "GitHub Copilot App not found at $exe. Install with: winget install GitHub.CopilotApp"
+        return
+    }
+    Start-Process -FilePath $exe
+}
 # Prefer stable install path over PATH shims when invoking pwsh from scripts
 function Invoke-Pwsh {
     param(
