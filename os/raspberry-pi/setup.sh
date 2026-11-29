@@ -86,32 +86,25 @@ if [[ -f "${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh" ]]; then
   fi
 fi
 
-# eza (modern ls) for e / ea / et aliases in bashrc
-if [[ -x "${HOME}/.local/bin/ensure-eza" ]]; then
-  "${HOME}/.local/bin/ensure-eza" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-eza" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-eza" || true
-fi
+run_ensure() {
+  local name="$1"
+  if [[ -x "${HOME}/.local/bin/${name}" ]]; then
+    "${HOME}/.local/bin/${name}" || true
+  elif [[ -x "${REPO_ROOT}/shared/bin/${name}" ]]; then
+    "${REPO_ROOT}/shared/bin/${name}" || true
+  fi
+}
 
-# GitHub CLI (gh) for PR workflow
-if [[ -x "${HOME}/.local/bin/ensure-gh" ]]; then
-  "${HOME}/.local/bin/ensure-gh" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-gh" || true
-fi
-
-if [[ -x "${HOME}/.local/bin/ensure-agent-sudo" ]]; then
-  "${HOME}/.local/bin/ensure-agent-sudo" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-agent-sudo" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-agent-sudo" || true
-fi
-
-if [[ -x "${HOME}/.local/bin/ensure-gh-auth" ]]; then
-  "${HOME}/.local/bin/ensure-gh-auth" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh-auth" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-gh-auth" || true
-fi
+run_ensure ensure-cli-tools
+run_ensure ensure-eza
+run_ensure ensure-oh-my-posh
+run_ensure ensure-uv
+run_ensure ensure-node
+run_ensure ensure-gh
+run_ensure ensure-agent-sudo
+run_ensure ensure-gh-auth
 
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Review ~/.bashrc for WSL-specific paths (e.g. /mnt/c/...) and adjust for the Pi."
 echo "Agent auth: ensure-agent-sudo and ensure-gh-auth (one-time)."
+echo "Tools: ensure-cli-tools / ensure-oh-my-posh / ensure-uv / ensure-node / ensure-gh (best-effort)."

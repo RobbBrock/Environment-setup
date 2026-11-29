@@ -125,35 +125,38 @@ if [[ -f "${REPO_ROOT}/shared/oh-my-posh/install-root-prompt.sh" ]]; then
   fi
 fi
 
-# eza (modern ls) for e / ea / et aliases in bashrc
-if [[ -x "${HOME}/.local/bin/ensure-eza" ]]; then
-  "${HOME}/.local/bin/ensure-eza" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-eza" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-eza" || true
-fi
+# run_ensure NAME — prefer ~/.local/bin copy, else repo shared/bin
+run_ensure() {
+  local name="$1"
+  if [[ -x "${HOME}/.local/bin/${name}" ]]; then
+    "${HOME}/.local/bin/${name}" || true
+  elif [[ -x "${REPO_ROOT}/shared/bin/${name}" ]]; then
+    "${REPO_ROOT}/shared/bin/${name}" || true
+  fi
+}
+
+# CLI baseline for aliases (e/ea/et, lsda/lsdl, rgb) + nice-to-haves
+run_ensure ensure-cli-tools
+# eza alone (subset) if ensure-cli-tools missing on older checkouts
+run_ensure ensure-eza
+
+# Oh My Posh binary (theme already copied above)
+run_ensure ensure-oh-my-posh
+
+# uv + Node for update-packages shared modules / npm section
+run_ensure ensure-uv
+run_ensure ensure-node
 
 # GitHub CLI (gh) for PR workflow
-if [[ -x "${HOME}/.local/bin/ensure-gh" ]]; then
-  "${HOME}/.local/bin/ensure-gh" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-gh" || true
-fi
+run_ensure ensure-gh
 
 # Agent-friendly sudo (WSL defaults to passwordless after one interactive install)
-if [[ -x "${HOME}/.local/bin/ensure-agent-sudo" ]]; then
-  "${HOME}/.local/bin/ensure-agent-sudo" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-agent-sudo" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-agent-sudo" || true
-fi
+run_ensure ensure-agent-sudo
 
 # gh auth for non-interactive agents (token / Windows import / status)
-if [[ -x "${HOME}/.local/bin/ensure-gh-auth" ]]; then
-  "${HOME}/.local/bin/ensure-gh-auth" || true
-elif [[ -x "${REPO_ROOT}/shared/bin/ensure-gh-auth" ]]; then
-  "${REPO_ROOT}/shared/bin/ensure-gh-auth" || true
-fi
+run_ensure ensure-gh-auth
 
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
 echo "Agent auth: ensure-agent-sudo (one-time sudo password) and ensure-gh-auth (or gh auth login)."
-echo "Third-party tools: uv, oh-my-posh, node/npm — install separately as needed (eza/gh ensured above when possible)."
+echo "Tools: ensure-cli-tools / ensure-oh-my-posh / ensure-uv / ensure-node / ensure-gh (best-effort during setup)."

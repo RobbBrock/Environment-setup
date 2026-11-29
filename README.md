@@ -273,16 +273,23 @@ Details: [macOS Homebrew management](docs/macos-brew-management.md), [os/macos/T
 - Custom scripts → `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`)
 - User PATH entry for `~/.local/bin` (Windows setup)
 - `~/.config/environment-setup/` (secrets example, `env.sh` / `env.ps1`, overlays)
+- **Unix best-effort tooling** (when sudo/network allow), via `shared/bin/ensure-*`:
+  - `ensure-cli-tools` — eza, lsd, bat, btop, htop, fd, ripgrep, jq, tree, ncdu, duf, fzf, tmux, pipx, yq/dust/procs, …
+  - `ensure-oh-my-posh` — Oh My Posh **binary** (theme is always copied)
+  - `ensure-uv`, `ensure-node` (NodeSource 22.x on Debian/Ubuntu)
+  - `ensure-gh`, `ensure-eza`, `ensure-agent-sudo`, `ensure-gh-auth`
 
 ## What is not vendored
 
-Install separately (see each `os/*/TOOLS.md`):
+Still install separately when needed (see each `os/*/TOOLS.md`):
 
-- `uv` / `uvx`, oh-my-posh
-- Node/npm, Python, Scoop/Winget/Homebrew packages
-- Claude CLI, Warp/Oz, Copilot CLI, etc.
+- Scoop/Winget packages on Windows beyond what setup scripts already cover
+- Claude CLI, Warp/Oz, Copilot CLI, full desktop VS Code on a remote VM
+- Docker CE (install explicitly on servers; not part of desktop setup)
 
-**GitHub CLI (`gh`)** and **eza** are best-effort installed by OS setup (`Ensure-GitHubCli.ps1` / `ensure-gh`, `ensure-eza`) when package managers allow.
+**Remote Linux + editor:** use VS Code / Insiders **Remote - SSH** from your workstation (server components install on first connect). WSL can use the Windows app directly; a headless `code` CLI on a cloud VM is optional and not required for Remote-SSH.
+
+**GitHub CLI (`gh`)** and the Unix ensure helpers above run best-effort during `./setup.sh` when package managers and (for apt) passwordless/`sudo -n` allow.
 
 ## Documentation
 

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Ensure Node.js + npm (for update-packages npm section and general tooling).
+# Prefer existing node; else NodeSource 22.x on Debian/Ubuntu, Homebrew elsewhere.
+# Best-effort; never hard-fails setup callers.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+mkdir -p "${HOME}/.local/bin" "${HOME}/.npm-global"
+case ":${PATH}:" in
+  *":${HOME}/.local/bin:"*) ;;
+  *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+esac
+case ":${PATH}:" in
+  *":${HOME}/.npm-global/bin:"*) ;;
+  *) export PATH="${HOME}/.npm-global/bin:${PATH}" ;;
+esac
+
+if need node && need npm; then
+  echo "  node already installed: $(command -v node) ($(node --version 2>/dev/null || true))"
+  npm config set prefix "${HOME}/.npm-global" >/dev/null 2>&1 || true
+  exit 0
+fi
+
+echo "  ensuring node/npm..."
+
+if need brew; then
+  if brew install node; then
+    npm config set prefix "${HOME}/.npm-global" >/dev/null 2>&1 || true
+    echo "  node installed via Homebrew"
+    exit 0
+  fi
+fi
+
+if need apt-get && need curl && need sudo && sudo -n true 2>/dev/null; then
+  # NodeSource 22.x LTS setup
+  if curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -n bash -; then
+    if sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs; then
+      npm config set prefix "${HOME}/.npm-global" >/dev/null 2>&1 || true
+      echo "  node installed via NodeSource"
+      exit 0
+    fi
+  fi
+elif need apt-get && need sudo; then
+  echo "  note: install Node with NodeSource 22.x or: sudo apt-get install -y nodejs npm" >&2
+  exit 1
+fi
+
+echo "  note: node/npm not installed automatically; see os/*/TOOLS.md" >&2
+exit 1

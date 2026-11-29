@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Ensure oh-my-posh binary is on PATH. Theme files are installed by os/*/setup.
+# Best-effort; never hard-fails setup callers.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+mkdir -p "${HOME}/.local/bin"
+case ":${PATH}:" in
+  *":${HOME}/.local/bin:"*) ;;
+  *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+esac
+
+if need oh-my-posh; then
+  echo "  oh-my-posh already installed: $(command -v oh-my-posh)"
+  exit 0
+fi
+
+echo "  ensuring oh-my-posh..."
+
+# unzip required by official installer
+if need apt-get && ! need unzip; then
+  if need sudo && sudo -n true 2>/dev/null; then
+    sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y unzip >/dev/null 2>&1 || true
+  fi
+fi
+
+if need brew; then
+  if brew install jandedobbeleer/oh-my-posh/oh-my-posh 2>/dev/null || brew install oh-my-posh; then
+    echo "  oh-my-posh installed via Homebrew"
+    exit 0
+  fi
+fi
+
+if need curl; then
+  if curl -fsSL https://ohmyposh.dev/install.sh | bash -s -- -d "${HOME}/.local/bin"; then
+    if need oh-my-posh; then
+      echo "  oh-my-posh installed to ${HOME}/.local/bin"
+      exit 0
+    fi
+  fi
+fi
+
+echo "  note: oh-my-posh not installed automatically; see https://ohmyposh.dev" >&2
+exit 1

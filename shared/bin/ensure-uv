@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Ensure Astral uv is installed (Python package/tool runner).
+# Best-effort; never hard-fails setup callers.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+mkdir -p "${HOME}/.local/bin"
+case ":${PATH}:" in
+  *":${HOME}/.local/bin:"*) ;;
+  *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+esac
+# Official installer may also use ~/.cargo/bin
+case ":${PATH}:" in
+  *":${HOME}/.cargo/bin:"*) ;;
+  *) export PATH="${HOME}/.cargo/bin:${PATH}" ;;
+esac
+
+if need uv; then
+  echo "  uv already installed: $(command -v uv)"
+  exit 0
+fi
+
+echo "  ensuring uv..."
+
+if need brew; then
+  if brew install uv; then
+    echo "  uv installed via Homebrew"
+    exit 0
+  fi
+fi
+
+if need curl; then
+  if curl -fsSL https://astral.sh/uv/install.sh | sh; then
+    # refresh common install locations
+    case ":${PATH}:" in
+      *":${HOME}/.local/bin:"*) ;;
+      *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+    esac
+    if need uv; then
+      echo "  uv installed: $(command -v uv)"
+      exit 0
+    fi
+  fi
+fi
+
+echo "  note: uv not installed automatically; see https://docs.astral.sh/uv/" >&2
+exit 1
