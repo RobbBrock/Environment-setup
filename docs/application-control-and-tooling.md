@@ -157,6 +157,20 @@ uv --version
 uv tool list
 ```
 
+### 5. Scoop `less` blocked → `lsdl` / `lsda` / `rgb` pager fails
+
+**Symptom:**
+
+```text
+Shim: Could not create process with command '"C:\Users\...\scoop\apps\less\current\less.exe"  -RFX'.
+```
+
+**Cause:** SAC blocks the Scoop-installed `less.exe` PE. The Scoop shim cannot start it, so `bat --pager "less -RFX"` (used by `lsdl` / `lsda` / `rgb`) fails.
+
+**Fix (in profile):** `os/windows/profile/Microsoft.PowerShell_profile.ps1` resolves a **working** `less.exe` (prefer Git for Windows `usr\bin\less.exe`, then winget), sets `BAT_PAGER`, writes `~\.local\bin\less.cmd` pointing at that binary, and passes the quoted path to `bat --pager`.
+
+**Optional cleanup:** `scoop uninstall less` if you no longer need the blocked package; keep Git for Windows (or `winget install jftuga.less`) as the pager provider.
+
 ## What not to do
 
 - Do **not** flip SAC off lightly; enforcement mode is effectively one-way for many setups.

@@ -48,6 +48,106 @@ if ([string]::IsNullOrWhiteSpace($env:LESSUTFCHARDEF)) {
 if ([string]::IsNullOrWhiteSpace($env:LESSCHARSET)) {
     $env:LESSCHARSET = 'utf-8'
 }
+
+# Scoop's less shim often fails under Smart App Control ("Could not create process" /
+# Application Control blocked less.exe). Prefer a Process.Start-safe less binary:
+# Git for Windows usr\bin, then winget jftuga.less, then a real scoop app binary that
+# still launches. Never hand bat a dead scoop shim path.
+function Test-LessExecutable {
+    param([Parameter(Mandatory)][string] $Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if ($item.Length -le 0) { return $false }
+        # Scoop shims are small PE stubs; prefer real binaries but still probe launch.
+        $psi = [System.Diagnostics.ProcessStartInfo]::new()
+        $psi.FileName = $Path
+        $psi.Arguments = '--version'
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.CreateNoWindow = $true
+        $p = [System.Diagnostics.Process]::Start($psi)
+        if (-not $p) { return $false }
+        $out = $p.StandardOutput.ReadToEnd()
+        $err = $p.StandardError.ReadToEnd()
+        $p.WaitForExit(3000) | Out-Null
+        if (-not $p.HasExited) {
+            try { $p.Kill() } catch { }
+            return $false
+        }
+        # Scoop shim prints this on stdout when the target PE is SAC-blocked
+        $combined = "$out`n$err"
+        if ($combined -match 'Could not create process|Application Control policy has blocked|Shim:') {
+            return $false
+        }
+        # Real less --version exits 0 and mentions "less"
+        if ($combined -match '(?i)\bless\b' -and ($p.ExitCode -eq 0 -or $null -eq $p.ExitCode)) {
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Get-WorkingLessPath {
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    foreach ($p in @(
+            (Join-Path ${env:ProgramFiles} 'Git\usr\bin\less.exe')
+            (Join-Path ${env:ProgramFiles(x86)} 'Git\usr\bin\less.exe')
+            (Join-Path $env:LOCALAPPDATA 'Programs\Git\usr\bin\less.exe')
+            (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\less.exe')
+            (Join-Path $HOME '.local\bin\less.exe')
+        )) {
+        if ($p) { [void]$candidates.Add($p) }
+    }
+    # Real scoop install (not the shim) — only if it still launches under SAC
+    $scoopLess = Join-Path $HOME 'scoop\apps\less\current\less.exe'
+    if (Test-Path -LiteralPath $scoopLess) { [void]$candidates.Add($scoopLess) }
+    foreach ($c in @(Get-Command less -All -ErrorAction SilentlyContinue)) {
+        if ($c.Source) { [void]$candidates.Add($c.Source) }
+    }
+    foreach ($path in $candidates) {
+        if (Test-LessExecutable -Path $path) { return $path }
+    }
+    return $null
+}
+
+function Get-BatPipePager {
+    <#
+    .SYNOPSIS
+      bat --pager string for lsda/lsdl/rgb (-RFX). Uses a verified less.exe path.
+    #>
+    $less = Get-WorkingLessPath
+    if ($less) {
+        # Quote path for spaces (Git under Program Files); flags unquoted after.
+        return ('"{0}" -RFX' -f $less)
+    }
+    # Last resort: bare name (may still fail if only a broken scoop shim is on PATH)
+    return 'less -RFX'
+}
+
+$script:WorkingLessPath = Get-WorkingLessPath
+if ($script:WorkingLessPath) {
+    $env:BAT_PAGER = ('"{0}" -RFX' -f $script:WorkingLessPath)
+    # Prefer working less ahead of broken Scoop shim for anything that calls bare `less`.
+    $localLessCmd = Join-Path $HOME '.local\bin\less.cmd'
+    try {
+        $localBin = Join-Path $HOME '.local\bin'
+        if (-not (Test-Path -LiteralPath $localBin)) {
+            New-Item -ItemType Directory -Force -Path $localBin | Out-Null
+        }
+        $cmdBody = "@echo off`r`n`"{0}`" %*`r`n" -f $script:WorkingLessPath
+        $existing = if (Test-Path -LiteralPath $localLessCmd) {
+            Get-Content -LiteralPath $localLessCmd -Raw -ErrorAction SilentlyContinue
+        } else { '' }
+        if ($existing -ne $cmdBody) {
+            Set-Content -LiteralPath $localLessCmd -Value $cmdBody -Encoding ascii -NoNewline
+        }
+    } catch { }
+}
 #endregion
 
 #region PATH hygiene
@@ -553,8 +653,8 @@ function et {
 # Pipe directly to & bat (native) — a PowerShell wrapper breaks pipeline binding with extra args.
 # Paging: auto + less -RFX — page only when taller than the viewport; -F quits if one
 # screen, -X skips alt-screen init/deinit so output stays in the terminal block after q,
-# -R keeps ANSI colors.
-$script:BatPipePager = 'less -RFX'
+# -R keeps ANSI colors. Prefer a verified less.exe (Git/winget) over a broken Scoop shim.
+$script:BatPipePager = Get-BatPipePager
 function Show-LsdAliasHelp {
     @'
 lsd aliases (PowerShell profile)
@@ -580,8 +680,8 @@ Notes:
   Directories are always listed before files (--group-directories-first).
   Piping to bat is not a TTY, so lsd uses --color=always --icon=always
   (auto would strip colors and Nerd Font icons). bat uses --color=always;
-  less -RFX keeps ANSI via -R.
-  Pipe helpers: bat --style=-header-filename --color=always --paging=auto --pager "less -RFX"
+  less -RFX keeps ANSI via -R (profile resolves a working less.exe; avoids SAC-blocked Scoop shims).
+  Pipe helpers: bat --style=-header-filename --color=always --paging=auto --pager <resolved less -RFX>
   (hides STDIN header; short output prints in-place; long output pages without wiping scrollback).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et
