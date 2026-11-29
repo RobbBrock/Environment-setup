@@ -170,9 +170,9 @@ if ($null -eq $script:BatPipeReservedRows) {
         $script:BatPipeReservedRows = [int]$env:BATPIPE_RESERVED_ROWS
     }
     elseif (Test-WarpTerminalHost) {
-        # Warp sticky multi-line OMP prompt (~2 rows) + the "-- More --" footer (1 row).
-        # PageHeight = Height - reserved; first page must keep eza/lsd column headers visible.
-        $script:BatPipeReservedRows = 3
+        # Sticky OMP (~2) + Warp block chrome (~2) + More footer (1). reserved=3 still
+        # hid ~2 header rows under the sticky chip when warpified.
+        $script:BatPipeReservedRows = 5
     }
     else {
         # less status line

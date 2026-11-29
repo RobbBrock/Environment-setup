@@ -64,8 +64,10 @@ _env_setup_page_height() {
   if [ -n "${ENV_SETUP_PAGE_RESERVED:-}" ]; then
     reserved=$ENV_SETUP_PAGE_RESERVED
   elif _env_setup_prefer_block_pager; then
-    # Sticky parent prompt (~2) + More footer (1). Override: ENV_SETUP_PAGE_RESERVED=4
-    reserved=3
+    # Warpified / SSH sticky prompt is often 2 lines; first page still hid ~2 rows at
+    # reserved=3 (headers slid under the chip). Use 5 = sticky(~2) + chrome(~2) + More(1).
+    # Override: ENV_SETUP_PAGE_RESERVED=4 (or 6 if still tight).
+    reserved=5
   else
     reserved=1
   fi
@@ -189,7 +191,7 @@ eza helpers (bash/zsh — Environment-setup)
 Paging:
   Warp (and Warp-wrapped wsl/ssh): block pager (Space/b/q) — no fullscreen less.
   Other terminals: less -RFX (quit if one screen).
-  Override rows reserved above content: ENV_SETUP_PAGE_RESERVED=4
+  Override rows reserved above content: ENV_SETUP_PAGE_RESERVED=6
 EOF
 }
 
