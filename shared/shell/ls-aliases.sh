@@ -18,20 +18,19 @@ if [ -z "${LESSCHARSET:-}" ]; then
   export LESSCHARSET=utf-8
 fi
 
-# Dark-terminal list colors: stock di=01;34 (navy) is unreadable on Warp dark themes.
-# Call before eza/lsd. Later LS_COLORS keys win for most parsers; we append bright cyan dirs.
+# Dark-terminal list colors.
+# - stock di=01;34 (navy) is weak on Warp dark themes
+# - stock ow/tw often use green/yellow BACKGROUNDS (30;42) — unreadable on /mnt/c and
+#   other world-writable dirs (WSL Windows mounts are typically "other-writable")
+# Call before eza/lsd. Append keys last so they override dircolors defaults.
 _env_setup_ensure_list_colors() {
   if [ -z "${COLORTERM:-}" ]; then
     export COLORTERM=truecolor
   fi
-  # Append so our di/ln/ex override weak defaults from dircolors when present.
-  export LS_COLORS="${LS_COLORS:+$LS_COLORS:}di=1;36:ln=1;35:so=1;32:pi=33:ex=1;32:bd=1;33:cd=1;33:ow=1;36"
-  # eza prefers EZA_COLORS (EXA_COLORS legacy).
-  if [ -z "${EZA_COLORS:-}" ] && [ -z "${EXA_COLORS:-}" ]; then
-    export EZA_COLORS='di=1;36:ln=1;35:ex=1;32:sc=0:tm=0:ar=0'
-  else
-    export EZA_COLORS="${EZA_COLORS:-${EXA_COLORS}}:di=1;36:ln=1;35:ex=1;32"
-  fi
+  # No background codes: bold cyan names for dirs (including ow/tw/st).
+  export LS_COLORS="${LS_COLORS:+$LS_COLORS:}di=1;36:ln=1;35:so=1;32:pi=33:ex=1;32:bd=1;33:cd=1;33:ow=1;36:tw=1;36:st=1;36"
+  # eza prefers EZA_COLORS (EXA_COLORS legacy). Reset sticky/other-writable styles too.
+  export EZA_COLORS="${EZA_COLORS:-${EXA_COLORS:-}}:di=1;36:ln=1;35:ex=1;32:ow=1;36:tw=1;36:st=1;36:sc=0:tm=0:ar=0"
 }
 
 # Debian/Ubuntu ship bat as batcat (optional; not required for list helpers).
