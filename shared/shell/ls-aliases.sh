@@ -18,6 +18,22 @@ if [ -z "${LESSCHARSET:-}" ]; then
   export LESSCHARSET=utf-8
 fi
 
+# Dark-terminal list colors: stock di=01;34 (navy) is unreadable on Warp dark themes.
+# Call before eza/lsd. Later LS_COLORS keys win for most parsers; we append bright cyan dirs.
+_env_setup_ensure_list_colors() {
+  if [ -z "${COLORTERM:-}" ]; then
+    export COLORTERM=truecolor
+  fi
+  # Append so our di/ln/ex override weak defaults from dircolors when present.
+  export LS_COLORS="${LS_COLORS:+$LS_COLORS:}di=1;36:ln=1;35:so=1;32:pi=33:ex=1;32:bd=1;33:cd=1;33:ow=1;36"
+  # eza prefers EZA_COLORS (EXA_COLORS legacy).
+  if [ -z "${EZA_COLORS:-}" ] && [ -z "${EXA_COLORS:-}" ]; then
+    export EZA_COLORS='di=1;36:ln=1;35:ex=1;32:sc=0:tm=0:ar=0'
+  else
+    export EZA_COLORS="${EZA_COLORS:-${EXA_COLORS}}:di=1;36:ln=1;35:ex=1;32"
+  fi
+}
+
 # Debian/Ubuntu ship bat as batcat (optional; not required for list helpers).
 if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
   alias bat='batcat'
@@ -64,10 +80,10 @@ _env_setup_page_height() {
   if [ -n "${ENV_SETUP_PAGE_RESERVED:-}" ]; then
     reserved=$ENV_SETUP_PAGE_RESERVED
   elif _env_setup_prefer_block_pager; then
-    # Warpified / SSH sticky prompt is often 2 lines; first page still hid ~2 rows at
-    # reserved=3 (headers slid under the chip). Use 5 = sticky(~2) + chrome(~2) + More(1).
-    # Override: ENV_SETUP_PAGE_RESERVED=4 (or 6 if still tight).
-    reserved=5
+    # Sticky prompt is typically 2 lines (warpified double chip) + More footer (1).
+    # reserved=5 left ~2 empty rows on WSL; reserved=3 matches the double prompt.
+    # Override: ENV_SETUP_PAGE_RESERVED=4 if headers clip again.
+    reserved=3
   else
     reserved=1
   fi
@@ -191,7 +207,7 @@ eza helpers (bash/zsh — Environment-setup)
 Paging:
   Warp (and Warp-wrapped wsl/ssh): block pager (Space/b/q) — no fullscreen less.
   Other terminals: less -RFX (quit if one screen).
-  Override rows reserved above content: ENV_SETUP_PAGE_RESERVED=6
+  Override rows reserved above content: ENV_SETUP_PAGE_RESERVED=4
 EOF
 }
 
@@ -200,6 +216,7 @@ _env_setup_eza_paged() {
     printf '%s\n' 'eza not found on PATH' >&2
     return 127
   fi
+  _env_setup_ensure_list_colors
   local w
   w=$(_env_setup_term_cols)
   # Pipe is not a TTY: force color/icons; --width keeps multi-column layout.
@@ -257,6 +274,7 @@ _env_setup_lsd_paged() {
     printf '%s\n' 'lsd not found on PATH (sudo apt install lsd, or brew/cargo install lsd)' >&2
     return 127
   fi
+  _env_setup_ensure_list_colors
   # Do not pass --width: some lsd builds reject it (Windows scoop build did).
   _env_setup_run_paged command lsd "$@"
 }

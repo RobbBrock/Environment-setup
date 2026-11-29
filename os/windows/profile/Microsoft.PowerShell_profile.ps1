@@ -170,9 +170,8 @@ if ($null -eq $script:BatPipeReservedRows) {
         $script:BatPipeReservedRows = [int]$env:BATPIPE_RESERVED_ROWS
     }
     elseif (Test-WarpTerminalHost) {
-        # Sticky OMP (~2) + Warp block chrome (~2) + More footer (1). reserved=3 still
-        # hid ~2 header rows under the sticky chip when warpified.
-        $script:BatPipeReservedRows = 5
+        # Sticky multi-line OMP (~2) + More footer (1). reserved=5 left empty rows on WSL/warpify.
+        $script:BatPipeReservedRows = 3
     }
     else {
         # less status line
