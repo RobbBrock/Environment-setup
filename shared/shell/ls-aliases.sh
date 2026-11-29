@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Shared list helpers for bash/zsh — parity with Windows PowerShell profile:
-#   e / ea / et (eza), lsda / lsdl (lsd | bat), rgb (rg | bat)
+#   e / ea / et (eza), el/ezal / ezaa (eza | bat), lsda / lsdl (lsd | bat), rgb (rg | bat)
 # Installed to ~/.config/environment-setup/shell/ by os/*/setup.sh and sourced from profiles.
 
 # less >= 633 treats Unicode Private Use Area as binary and prints <U+F115>
@@ -44,12 +44,64 @@ _env_setup_bat_pipe_style() {
   printf '%s' "${_ENV_SETUP_BAT_PIPE_STYLE}"
 }
 
-# eza (modern ls) — e / ea / et
+# eza (modern ls) — e / ea / et (no pager); ezal / ezaa (paged like lsdl / lsda)
 if command -v eza >/dev/null 2>&1; then
   alias e='eza'
   alias ea='eza -l -h -a --git --icons=always'
   alias et='eza -l -h -T --git --icons=always'
 fi
+
+_env_setup_eza_help() {
+  cat <<'EOF'
+eza helpers (bash/zsh — Environment-setup)
+
+  e      eza
+  ea     eza -l -h -a --git --icons=always          (no pager)
+  et     eza -l -h -T --git --icons=always          (tree, no pager)
+  el/ezal  eza -l ... | bat                         (paged; like lsdl)
+  ezaa     eza -la ... | bat                        (paged; like lsda)
+EOF
+}
+
+ezal() {
+  case "${1:-}" in
+    -h | --help | -help | -\?)
+      _env_setup_eza_help
+      return 0
+      ;;
+  esac
+  if ! command -v eza >/dev/null 2>&1; then
+    printf '%s\n' 'eza not found on PATH' >&2
+    return 127
+  fi
+  if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
+    printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
+    return 127
+  fi
+  command eza -l -h --git --group-directories-first --color=always --icons=always "$@" \
+    | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color=always --paging=auto --pager "less -RFX"
+}
+# Short name for paged eza -l
+alias el='ezal'
+
+ezaa() {
+  case "${1:-}" in
+    -h | --help | -help | -\?)
+      _env_setup_eza_help
+      return 0
+      ;;
+  esac
+  if ! command -v eza >/dev/null 2>&1; then
+    printf '%s\n' 'eza not found on PATH' >&2
+    return 127
+  fi
+  if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
+    printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
+    return 127
+  fi
+  command eza -l -h -a --git --group-directories-first --color=always --icons=always "$@" \
+    | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color=always --paging=auto --pager "less -RFX"
+}
 
 _env_setup_lsd_help() {
   cat <<'EOF'
@@ -73,7 +125,7 @@ Notes:
   less -RFX keeps ANSI via -R.
   LESSUTFCHARDEF marks Nerd Font PUA as printable so less does not show <U+F115>.
   On Debian/Ubuntu, bat may be batcat (alias bat=batcat is set when needed).
-  Related eza helpers: e, ea, et
+  Related eza helpers: e, ea, et, el/ezal (paged -l), ezaa (paged -la)
   Related: rgb (rg --color always | bat)
 
 Examples:
