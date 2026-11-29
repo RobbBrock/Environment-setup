@@ -118,20 +118,26 @@ function Get-WorkingLessPath {
 function Get-BatPipePager {
     <#
     .SYNOPSIS
-      bat --pager string for lsda/lsdl/rgb (-RFX). Uses a verified less.exe path.
+      bat --pager string for eza/lsd/rgb helpers. Uses a verified less.exe path.
+    .NOTES
+      -R  raw ANSI colors from bat
+      -F  quit if one screen (no pager chrome when content fits)
+      -X  no termcap init/deinit (avoids alt-screen clear; leaves output after q)
+      -S  chop long lines (no horizontal wrap fighting the grid)
+      --mouse optional; omitted so wheel stays with Warp/terminal when not in less
     #>
     $less = Get-WorkingLessPath
     if ($less) {
         # Quote path for spaces (Git under Program Files); flags unquoted after.
-        return ('"{0}" -RFX' -f $less)
+        return ('"{0}" -RFXS' -f $less)
     }
     # Last resort: bare name (may still fail if only a broken scoop shim is on PATH)
-    return 'less -RFX'
+    return 'less -RFXS'
 }
 
 $script:WorkingLessPath = Get-WorkingLessPath
 if ($script:WorkingLessPath) {
-    $env:BAT_PAGER = ('"{0}" -RFX' -f $script:WorkingLessPath)
+    $env:BAT_PAGER = ('"{0}" -RFXS' -f $script:WorkingLessPath)
     # Prefer working less ahead of broken Scoop shim for anything that calls bare `less`.
     $localLessCmd = Join-Path $HOME '.local\bin\less.cmd'
     try {
@@ -150,22 +156,218 @@ if ($script:WorkingLessPath) {
 }
 
 function Test-WarpTerminalHost {
-    # Warp block UI + less term init often blanks/clears the block before printing.
     return ($env:TERM_PROGRAM -eq 'WarpTerminal' -or $env:WARP_SESSION_ID -or $env:WARP_HCS_SESSION_ID)
+}
+
+# Rows reserved above/below paged content (status line, sticky prompt chrome).
+# Outside Warp this mainly reserves the less status line. In Warp, less is NOT
+# used (fullscreen less always paints under Warp's sticky OMP prompt and clips).
+# Override anytime:
+#   $script:BatPipeReservedRows = 2
+#   $env:BATPIPE_RESERVED_ROWS = '2'
+if ($null -eq $script:BatPipeReservedRows) {
+    if (-not [string]::IsNullOrWhiteSpace($env:BATPIPE_RESERVED_ROWS) -and $env:BATPIPE_RESERVED_ROWS -match '^\d+$') {
+        $script:BatPipeReservedRows = [int]$env:BATPIPE_RESERVED_ROWS
+    }
+    elseif (Test-WarpTerminalHost) {
+        # Status/more line only — Warp pager prints into the command block (no fullscreen).
+        $script:BatPipeReservedRows = 1
+    }
+    else {
+        # less status line
+        $script:BatPipeReservedRows = 1
+    }
+}
+
+function Get-HostTerminalSize {
+    <#
+    .SYNOPSIS
+      Current console width/height for tools that lose TTY size when piped (eza/lsd/less).
+    .NOTES
+      PagerHeight = Height - reserved rows (more-prompt / less status).
+    #>
+    $width = 0
+    $height = 0
+    try {
+        if ($null -ne $Host.UI.RawUI) {
+            $width = [int]$Host.UI.RawUI.WindowSize.Width
+            $height = [int]$Host.UI.RawUI.WindowSize.Height
+        }
+    } catch { }
+    try {
+        if ($width -le 0) { $width = [int][Console]::WindowWidth }
+        if ($height -le 0) { $height = [int][Console]::WindowHeight }
+    } catch { }
+    # Fallbacks match classic less defaults when size cannot be read (non-console hosts).
+    if ($width -le 0) { $width = 80 }
+    if ($height -le 0) { $height = 24 }
+
+    $reserved = 0
+    try {
+        if ($null -ne $script:BatPipeReservedRows) { $reserved = [int]$script:BatPipeReservedRows }
+    } catch { $reserved = 0 }
+    if ($reserved -lt 0) { $reserved = 0 }
+    # Leave at least a few lines so a page still shows something.
+    $pagerHeight = [Math]::Max(3, $height - $reserved)
+
+    [pscustomobject]@{
+        Width        = $width
+        Height       = $height
+        PagerHeight  = $pagerHeight
+        ReservedRows = $reserved
+    }
+}
+
+function Test-CliArgsHaveWidth {
+    param(
+        [Parameter(ValueFromRemainingArguments = $false)]
+        [object[]] $CliArgs
+    )
+    if (-not $CliArgs) { return $false }
+    foreach ($raw in $CliArgs) {
+        if ($null -eq $raw) { continue }
+        $a = [string]$raw
+        if ($a -eq '-w' -or $a -eq '--width') { return $true }
+        if ($a.StartsWith('--width=')) { return $true }
+        # bundled short form: -w120
+        if ($a -match '^-w\d+$') { return $true }
+    }
+    return $false
+}
+
+function Write-PagedAnsiLines {
+    <#
+    .SYNOPSIS
+      Page ANSI text lines inside the Warp/console block (no fullscreen less).
+    .NOTES
+      less fullscreen always clips under Warp's sticky multi-line prompt. This
+      pager Write-Hosts page-sized chunks into the command output block instead.
+      Keys: Space/Enter/f = next page, b = previous, q/Esc = quit.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [System.Collections.Generic.List[string]] $Lines,
+
+        [Parameter(Mandatory)]
+        [int] $PageHeight
+    )
+
+    $total = $Lines.Count
+    if ($total -le 0) { return }
+
+    # Fits one screen: print everything, no prompt.
+    if ($total -le $PageHeight) {
+        foreach ($line in $Lines) { Write-Host $line }
+        return
+    }
+
+    $offset = 0
+    $page = [Math]::Max(1, $PageHeight)
+    while ($true) {
+        $end = [Math]::Min($offset + $page, $total)
+        for ($i = $offset; $i -lt $end; $i++) {
+            Write-Host $Lines[$i]
+        }
+        if ($end -ge $total) {
+            Write-Host '(END)' -ForegroundColor DarkGray
+            return
+        }
+
+        $shown = $end
+        Write-Host -NoNewline "-- More -- $shown/$total  Space=next  b=back  q=quit -- " -ForegroundColor DarkCyan
+        try {
+            $key = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
+        } catch {
+            # Non-interactive fallback: dump the rest
+            Write-Host ''
+            for ($i = $end; $i -lt $total; $i++) { Write-Host $Lines[$i] }
+            return
+        }
+        Write-Host ''
+
+        $ch = $key.Character
+        $vk = [int]$key.VirtualKeyCode
+        # q / Q / Esc
+        if ($ch -eq 'q' -or $ch -eq 'Q' -or $vk -eq 27) { return }
+        # b / B / Up / PageUp — previous page
+        if ($ch -eq 'b' -or $ch -eq 'B' -or $vk -eq 38 -or $vk -eq 33) {
+            $offset = [Math]::Max(0, $offset - $page)
+            continue
+        }
+        # Space / Enter / f / Down / PageDown — next page (default)
+        $offset = $end
+    }
 }
 
 function Invoke-BatPipe {
     <#
     .SYNOPSIS
-      bat for piped lsda/lsdl/rgb. In Warp, never invoke less (no clear-screen flash).
+      Page piped eza/lsd/rg ANSI output when taller than the visible screen.
+    .NOTES
+      Buffers the full pipeline first (so q never hangs upstream producers).
+      Warp: line-based block pager (less fullscreen clips under sticky OMP prompt).
+      Other hosts: file-backed less -RFXS with a short prompt (no temp path status).
+      No bat required — eza/lsd/rg already emit colors/icons.
     #>
-    # Use automatic $input so native ANSI from lsd/rg streams through bat intact.
-    if (Test-WarpTerminalHost) {
-        $input | & bat --style=-header-filename --color=always --paging=never
+    $size = Get-HostTerminalSize
+
+    # No interactive console (agent/CI/redirect): just emit lines.
+    $canPage = $true
+    try {
+        if ([Console]::IsOutputRedirected) { $canPage = $false }
+    } catch { }
+    if ($Host.Name -ne 'ConsoleHost') { $canPage = $false }
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    foreach ($line in $input) {
+        [void]$lines.Add([string]$line)
+    }
+
+    if (-not $canPage) {
+        foreach ($line in $lines) { Write-Host $line }
         return
     }
-    $pager = if ($script:BatPipePager) { $script:BatPipePager } else { Get-BatPipePager }
-    $input | & bat --style=-header-filename --color=always --paging=auto --pager $pager
+
+    # Warp: never use fullscreen less — it paints under the sticky prompt and clips the top.
+    if (Test-WarpTerminalHost) {
+        Write-PagedAnsiLines -Lines $lines -PageHeight $size.PagerHeight
+        return
+    }
+
+    $less = $script:WorkingLessPath
+    if (-not $less) { $less = Get-WorkingLessPath }
+    if (-not $less) {
+        Write-PagedAnsiLines -Lines $lines -PageHeight $size.PagerHeight
+        return
+    }
+
+    $utf8 = [System.Text.UTF8Encoding]::new($false)
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('page-{0}.txt' -f [guid]::NewGuid().ToString('n'))
+    try {
+        $writer = [System.IO.StreamWriter]::new($tmp, $false, $utf8)
+        try {
+            foreach ($line in $lines) { $writer.WriteLine($line) }
+        }
+        finally { $writer.Dispose() }
+
+        $prevColumns = $env:COLUMNS
+        $prevLines = $env:LINES
+        $env:COLUMNS = "$($size.Width)"
+        $env:LINES = "$($size.PagerHeight)"
+        try {
+            # -P short prompt avoids dumping the full temp path on the status line.
+            & $less -RFXS "-z$($size.PagerHeight)" '-P?e(END):%lt/%L' -- $tmp
+        }
+        finally {
+            if ($null -eq $prevColumns) { Remove-Item Env:COLUMNS -ErrorAction SilentlyContinue }
+            else { $env:COLUMNS = $prevColumns }
+            if ($null -eq $prevLines) { Remove-Item Env:LINES -ErrorAction SilentlyContinue }
+            else { $env:LINES = $prevLines }
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
 }
 #endregion
 
@@ -650,8 +852,9 @@ try { `$remaining = @(Get-ChildItem -LiteralPath `$root -Force -ErrorAction Stop
 Set-Alias la DirA
 Set-Alias ll DirA
 Set-Alias l  Get-ChildItem
-# eza helpers — all pipe through bat (Invoke-BatPipe: auto-page when taller than
-# the viewport outside Warp; Warp uses --paging=never to avoid clear-screen flash).
+# eza helpers — pipe through Invoke-BatPipe (temp file + less -RFXS; -F if one screen).
+# Piped eza is not a TTY, so we inject --width from the live console (unless the
+# caller already passed -w/--width) so grid layouts match the real screen size.
 #   e         eza (default view)
 #   ea        eza -l -h -a --git --icons
 #   et        eza -l -h -T --git --icons (tree)
@@ -662,17 +865,17 @@ function Show-EzaAliasHelp {
 eza aliases (PowerShell profile)
 
 Usage:
-  e [FILE]... [eza options]          eza default view | bat
-  ea [FILE]... [eza options]         long + all + git + icons | bat
-  et [FILE]... [eza options]         long + tree + git + icons | bat
-  ezal / el [FILE]... [eza options]  long listing | bat (like lsdl)
-  ezaa [FILE]... [eza options]       long + all | bat (like lsda)
+  e [FILE]... [eza options]          eza default view | less
+  ea [FILE]... [eza options]         long + all + git + icons | less
+  et [FILE]... [eza options]         long + tree + git + icons | less
+  ezal / el [FILE]... [eza options]  long listing | less (like lsdl)
+  ezaa [FILE]... [eza options]       long + all | less (like lsda)
   ezal --help
 
 Notes:
-  All force --color=always --icons=always when piping to bat.
-  Outside Warp: bat --paging=auto + less -RFX (page only if taller than screen).
-  In Warp: bat --paging=never (less clears/flashes the command block).
+  All force --color=always --icons=always (pipe is not a TTY).
+  Piped eza gets --width from the live console so multi-column layout matches the screen.
+  Paging: less -RFXS on a temp file (q always returns; no bat required).
   Related lsd helpers: lsdl, lsda
 '@ | Write-Host
 }
@@ -688,11 +891,13 @@ function Invoke-EzaBat {
         Write-Error 'eza not found on PATH. Install with: scoop install eza'
         return
     }
-    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
-        return
+    # Pipe is not a TTY: without --width, eza falls back to one-entry-per-line (ignores screen).
+    $widthArgs = @()
+    $allArgs = @($EzaArgs) + @($RemainingArguments)
+    if (-not (Test-CliArgsHaveWidth -CliArgs $allArgs)) {
+        $widthArgs = @('--width', "$((Get-HostTerminalSize).Width)")
     }
-    & eza @EzaArgs @RemainingArguments | Invoke-BatPipe
+    & eza @EzaArgs @widthArgs @RemainingArguments | Invoke-BatPipe
 }
 function e {
     param(
@@ -718,7 +923,7 @@ function et {
 function ezal {
     <#
     .SYNOPSIS
-      eza long listing paged through bat (eza -l | bat). Parity with lsdl.
+      eza long listing paged through less (eza -l | less). Parity with lsdl.
     #>
     [CmdletBinding()]
     param(
@@ -735,10 +940,6 @@ function ezal {
     }
     if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
         Write-Error 'eza not found on PATH. Install with: scoop install eza'
-        return
-    }
-    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
     Invoke-EzaBat -EzaArgs @('-l', '-h', '--git', '--group-directories-first', '--color=always', '--icons=always') -RemainingArguments $RemainingArguments
@@ -748,7 +949,7 @@ Set-Alias el ezal
 function ezaa {
     <#
     .SYNOPSIS
-      eza long listing including hidden files, paged through bat (eza -la | bat). Parity with lsda.
+      eza long listing including hidden files, paged through less (eza -la | less). Parity with lsda.
     #>
     [CmdletBinding()]
     param(
@@ -767,16 +968,10 @@ function ezaa {
         Write-Error 'eza not found on PATH. Install with: scoop install eza'
         return
     }
-    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
-        return
-    }
     Invoke-EzaBat -EzaArgs @('-l', '-h', '-a', '--git', '--group-directories-first', '--color=always', '--icons=always') -RemainingArguments $RemainingArguments
 }
 # Set-Alias cannot pass fixed args; use functions for lsd presets.
-# bat --style=-header-filename drops the STDIN header on pipes (keeps numbers/grid).
-# Pipe directly to & bat (native) — a PowerShell wrapper breaks pipeline binding with extra args.
-# Paging: auto + less -RFX outside Warp; Warp uses --paging=never (see Invoke-BatPipe).
+# Paging: temp file + less -RFXS (see Invoke-BatPipe); no bat required.
 # Prefer a verified less.exe (Git/winget) over a broken Scoop shim.
 $script:BatPipePager = Get-BatPipePager
 function Show-LsdAliasHelp {
@@ -790,9 +985,9 @@ Usage:
   lsda -h
 
 Aliases:
-  lsda    lsd -la --group-directories-first --color=always --icon=always | bat ...
-          long listing including hidden entries (dirs first, no STDIN header)
-  lsdl    lsd -l --group-directories-first --color=always --icon=always | bat ...
+  lsda    lsd -la --group-directories-first --color=always --icon=always | less
+          long listing including hidden entries (dirs first)
+  lsdl    lsd -l --group-directories-first --color=always --icon=always | less
           long listing; pages only when taller than the viewport (output stays after q)
 
 Options:
@@ -802,10 +997,9 @@ Options:
 Notes:
   Extra arguments are forwarded to lsd after the fixed flags.
   Directories are always listed before files (--group-directories-first).
-  Piping to bat is not a TTY, so lsd uses --color=always --icon=always
-  (auto would strip colors and Nerd Font icons). bat uses --color=always;
-  Outside Warp: bat pages via less -RFX (resolved less.exe; avoids SAC-blocked Scoop shims).
-  In Warp: bat --paging=never (less clears/flashes the command block even with -X).
+  Pipe is not a TTY, so lsd uses --color=always --icon=always.
+  This lsd build has no --width flag (that is eza-only); do not pass --width here.
+  Paging: less -RFXS on a temp file (q always returns to the prompt).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et, el/ezal (paged -l), ezaa (paged -la)
 
@@ -821,7 +1015,7 @@ Examples:
 function lsda {
     <#
     .SYNOPSIS
-      lsd long listing including hidden files, paged through bat (lsd -la | bat).
+      lsd long listing including hidden files, paged through less (lsd -la | less).
     .PARAMETER Help
       Print lsda / lsd alias setup help and exit (also accepts --help and -h).
     .EXAMPLE
@@ -847,17 +1041,13 @@ function lsda {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
-    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
-        return
-    }
-    # Pipe is not a TTY: force color + icons (match eza --icons=always).
+    # Pipe is not a TTY: force color + icons. Do NOT pass --width — this lsd rejects it.
     & lsd -l -a --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 function lsdl {
     <#
     .SYNOPSIS
-      lsd long listing paged through bat (lsd -l | bat).
+      lsd long listing paged through less (lsd -l | less).
     .PARAMETER Help
       Print lsda / lsd alias setup help and exit (also accepts --help and -h).
     .EXAMPLE
@@ -882,17 +1072,14 @@ function lsdl {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
-    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
-        return
-    }
+    # Do NOT pass --width — this lsd build errors: unexpected argument '--width'.
     & lsd -l --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
-# Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
+# Set-Alias cannot pass fixed args or pipes; use a function for rg | less.
 function rgb {
     <#
     .SYNOPSIS
-      ripgrep with color, paged through bat (no STDIN header).
+      ripgrep with color, paged through less.
     .EXAMPLE
       rgb test
     .EXAMPLE
@@ -904,10 +1091,6 @@ function rgb {
     )
     if (-not (Get-Command rg -ErrorAction SilentlyContinue)) {
         Write-Error 'rg (ripgrep) not found on PATH. Install with: scoop install ripgrep'
-        return
-    }
-    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
-        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
     & rg --color always @RemainingArguments | Invoke-BatPipe
