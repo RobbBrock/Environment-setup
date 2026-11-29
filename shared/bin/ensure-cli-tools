@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Ensure common CLI tools used by aliases and day-to-day work (Ubuntu/Debian/Pi).
+# Best-effort; never hard-fails the caller (setup continues on partial success).
+# Installs: eza lsd bat btop htop fd/rg jq tree ncdu duf fzf tmux unzip pipx
+#           + bat/fd PATH wrappers, yq/dust/procs when missing from apt.
+set -u
+
+need() { command -v "$1" >/dev/null 2>&1; }
+have_sudo_n() { need sudo && sudo -n true 2>/dev/null; }
+
+arch_go() {
+  case "$(uname -m)" in
+    x86_64 | amd64) echo amd64 ;;
+    aarch64 | arm64) echo arm64 ;;
+    armv7l | armhf) echo arm ;;
+    *) echo "" ;;
+  esac
+}
+
+arch_rust() {
+  case "$(uname -m)" in
+    x86_64 | amd64) echo x86_64 ;;
+    aarch64 | arm64) echo aarch64 ;;
+    armv7l | armhf) echo arm ;;
+    *) echo "" ;;
+  esac
+}
+
+ensure_local_bin() {
+  mkdir -p "${HOME}/.local/bin"
+  case ":${PATH}:" in
+    *":${HOME}/.local/bin:"*) ;;
+    *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+  esac
+}
+
+link_wrapper() {
+  local src_cmd="$1" dest_name="$2" src
+  src="$(command -v "${src_cmd}" 2>/dev/null || true)"
+  [ -n "${src}" ] || return 0
+  if need "${dest_name}"; then
+    return 0
+  fi
+  ln -sfn "${src}" "${HOME}/.local/bin/${dest_name}"
+  echo "  linked ${dest_name} -> ${src}"
+}
+
+apt_install() {
+  local pkgs=("$@")
+  [ "${#pkgs[@]}" -gt 0 ] || return 0
+  if ! need apt-get; then
+    echo "  note: apt-get not available; skip CLI apt packages" >&2
+    return 1
+  fi
+  if have_sudo_n; then
+    sudo -n apt-get update -qq || true
+    if sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y "${pkgs[@]}"; then
+      return 0
+    fi
+    echo "  note: apt install failed for: ${pkgs[*]}" >&2
+    return 1
+  fi
+  if need sudo; then
+    echo "  note: install CLI tools with: sudo apt-get install -y ${pkgs[*]}" >&2
+  fi
+  return 1
+}
+
+install_github_binary() {
+  # args: dest_name asset_regex_fragment (matched against browser_download_url)
+  local dest="$1" pattern="$2" api_url="$3"
+  local url tmpd
+  need curl || return 1
+  url="$(curl -fsSL "${api_url}" 2>/dev/null | grep -oE "https://[^\"]+" | grep -E "${pattern}" | head -1 || true)"
+  [ -n "${url}" ] || return 1
+  tmpd="$(mktemp -d)"
+  if [[ "${url}" == *.tar.gz ]] || [[ "${url}" == *.tgz ]]; then
+    curl -fsSL "${url}" -o "${tmpd}/asset.tgz" || { rm -rf "${tmpd}"; return 1; }
+    tar -xzf "${tmpd}/asset.tgz" -C "${tmpd}" || { rm -rf "${tmpd}"; return 1; }
+  elif [[ "${url}" == *.zip ]]; then
+    need unzip || { rm -rf "${tmpd}"; return 1; }
+    curl -fsSL "${url}" -o "${tmpd}/asset.zip" || { rm -rf "${tmpd}"; return 1; }
+    unzip -qo "${tmpd}/asset.zip" -d "${tmpd}" || { rm -rf "${tmpd}"; return 1; }
+  else
+    curl -fsSL "${url}" -o "${tmpd}/${dest}" || { rm -rf "${tmpd}"; return 1; }
+    chmod +x "${tmpd}/${dest}"
+  fi
+  if [ -f "${tmpd}/${dest}" ]; then
+    install -m 755 "${tmpd}/${dest}" "${HOME}/.local/bin/${dest}"
+  else
+    find "${tmpd}" -type f -name "${dest}" -exec install -m 755 {} "${HOME}/.local/bin/${dest}" \;
+  fi
+  rm -rf "${tmpd}"
+  need "${dest}"
+}
+
+echo "  ensuring CLI tools..."
+ensure_local_bin
+
+# Primary Ubuntu/Debian packages (best-effort; some names differ by release)
+PRIMARY=(
+  eza lsd bat btop htop
+  fd-find ripgrep
+  jq tree ncdu unzip
+  python3-pip python3-venv pipx
+  build-essential curl wget ca-certificates gnupg
+  duf fzf tmux
+)
+apt_install "${PRIMARY[@]}" || true
+
+# Optional packages when the archive provides them
+for p in yq dust procs; do
+  if need apt-get && apt-cache show "$p" >/dev/null 2>&1; then
+    apt_install "$p" || true
+  fi
+done
+
+# Debian/Ubuntu rename wrappers
+link_wrapper batcat bat
+link_wrapper fdfind fd
+
+# yq (mikefarah) if still missing
+if ! need yq; then
+  goa="$(arch_go)"
+  if [ -n "${goa}" ]; then
+    ver="$(curl -fsSL https://api.github.com/repos/mikefarah/yq/releases/latest 2>/dev/null | grep -oE '"tag_name":[[:space:]]*"[^"]+"' | head -1 | sed 's/.*"\([^"]*\)"/\1/' || true)"
+    if [ -n "${ver}" ] && need curl; then
+      curl -fsSL "https://github.com/mikefarah/yq/releases/download/${ver}/yq_linux_${goa}" -o "${HOME}/.local/bin/yq" \
+        && chmod +x "${HOME}/.local/bin/yq" \
+        && echo "  yq installed (${ver})" || true
+    fi
+  fi
+fi
+
+# dust
+if ! need dust; then
+  ra="$(arch_rust)"
+  if [ -n "${ra}" ]; then
+    install_github_binary dust "dust-v[0-9.]+-${ra}-unknown-linux-gnu\\.tar\\.gz" \
+      "https://api.github.com/repos/bootandy/dust/releases/latest" \
+      && echo "  dust installed" || true
+  fi
+fi
+
+# procs
+if ! need procs; then
+  ra="$(arch_rust)"
+  if [ -n "${ra}" ]; then
+    # prefer linux zip naming from dalance/procs
+    install_github_binary procs "${ra}.*linux.*\\.zip|${ra}-unknown-linux-gnu\\.zip" \
+      "https://api.github.com/repos/dalance/procs/releases/latest" \
+      && echo "  procs installed" || true
+  fi
+fi
+
+if need pipx; then
+  pipx ensurepath >/dev/null 2>&1 || true
+fi
+
+# Summary of key tools
+miss=0
+for c in eza lsd bat btop rg fd jq; do
+  if need "$c"; then
+    echo "  OK ${c}"
+  else
+    echo "  MISS ${c}" >&2
+    miss=1
+  fi
+done
+exit "${miss}"
