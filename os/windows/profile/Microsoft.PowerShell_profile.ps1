@@ -148,6 +148,25 @@ if ($script:WorkingLessPath) {
         }
     } catch { }
 }
+
+function Test-WarpTerminalHost {
+    # Warp block UI + less term init often blanks/clears the block before printing.
+    return ($env:TERM_PROGRAM -eq 'WarpTerminal' -or $env:WARP_SESSION_ID -or $env:WARP_HCS_SESSION_ID)
+}
+
+function Invoke-BatPipe {
+    <#
+    .SYNOPSIS
+      bat for piped lsda/lsdl/rgb. In Warp, never invoke less (no clear-screen flash).
+    #>
+    # Use automatic $input so native ANSI from lsd/rg streams through bat intact.
+    if (Test-WarpTerminalHost) {
+        $input | & bat --style=-header-filename --color=always --paging=never
+        return
+    }
+    $pager = if ($script:BatPipePager) { $script:BatPipePager } else { Get-BatPipePager }
+    $input | & bat --style=-header-filename --color=always --paging=auto --pager $pager
+}
 #endregion
 
 #region PATH hygiene
@@ -651,9 +670,8 @@ function et {
 # Set-Alias cannot pass fixed args; use functions for lsd presets.
 # bat --style=-header-filename drops the STDIN header on pipes (keeps numbers/grid).
 # Pipe directly to & bat (native) — a PowerShell wrapper breaks pipeline binding with extra args.
-# Paging: auto + less -RFX — page only when taller than the viewport; -F quits if one
-# screen, -X skips alt-screen init/deinit so output stays in the terminal block after q,
-# -R keeps ANSI colors. Prefer a verified less.exe (Git/winget) over a broken Scoop shim.
+# Paging: auto + less -RFX outside Warp; Warp uses --paging=never (see Invoke-BatPipe).
+# Prefer a verified less.exe (Git/winget) over a broken Scoop shim.
 $script:BatPipePager = Get-BatPipePager
 function Show-LsdAliasHelp {
     @'
@@ -680,9 +698,8 @@ Notes:
   Directories are always listed before files (--group-directories-first).
   Piping to bat is not a TTY, so lsd uses --color=always --icon=always
   (auto would strip colors and Nerd Font icons). bat uses --color=always;
-  less -RFX keeps ANSI via -R (profile resolves a working less.exe; avoids SAC-blocked Scoop shims).
-  Pipe helpers: bat --style=-header-filename --color=always --paging=auto --pager <resolved less -RFX>
-  (hides STDIN header; short output prints in-place; long output pages without wiping scrollback).
+  Outside Warp: bat pages via less -RFX (resolved less.exe; avoids SAC-blocked Scoop shims).
+  In Warp: bat --paging=never (less clears/flashes the command block even with -X).
   For native lsd help, run:  lsd --help
   Related eza helpers: e, ea, et
 
@@ -729,7 +746,7 @@ function lsda {
         return
     }
     # Pipe is not a TTY: force color + icons (match eza --icons=always).
-    & lsd -l -a --group-directories-first --color=always --icon=always @RemainingArguments | & bat --style=-header-filename --color=always --paging=auto --pager $script:BatPipePager
+    & lsd -l -a --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 function lsdl {
     <#
@@ -763,7 +780,7 @@ function lsdl {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & lsd -l --group-directories-first --color=always --icon=always @RemainingArguments | & bat --style=-header-filename --color=always --paging=auto --pager $script:BatPipePager
+    & lsd -l --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | bat.
 function rgb {
@@ -787,7 +804,7 @@ function rgb {
         Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
         return
     }
-    & rg --color always @RemainingArguments | & bat --style=-header-filename --color always --paging=auto --pager $script:BatPipePager
+    & rg --color always @RemainingArguments | Invoke-BatPipe
 }
 Set-Alias ci code-insiders
 Set-Alias which Where.exe
