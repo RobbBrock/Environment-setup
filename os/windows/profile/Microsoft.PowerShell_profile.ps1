@@ -652,6 +652,13 @@ Set-Alias ll DirA
 Set-Alias l  Get-ChildItem
 Set-Alias e  eza
 # Set-Alias cannot pass fixed args; use functions for eza presets.
+# Existing short helpers (no bat pager):
+#   e    -> eza
+#   ea   -> eza -l -h -a --git --icons=always
+#   et   -> eza -l -h -T --git --icons=always (tree)
+# Paged helpers (parity with lsdl/lsda):
+#   ezal / el -> eza -l ... | bat  (long, no hidden)
+#   ezaa      -> eza -la ... | bat (long + hidden)
 function ea {
     param(
         [Parameter(ValueFromRemainingArguments = $true)]
@@ -666,6 +673,83 @@ function et {
         [object[]] $RemainingArguments
     )
     & eza -l -h -T --git --icons=always @RemainingArguments
+}
+function Show-EzaAliasHelp {
+    @'
+eza aliases (PowerShell profile)
+
+Usage:
+  e [FILE]... [eza options]          bare eza (alias)
+  ea [FILE]... [eza options]         long + all + git + icons (no pager)
+  et [FILE]... [eza options]         long + tree + git + icons (no pager)
+  ezal / el [FILE]... [eza options]  long listing paged through bat (like lsdl)
+  ezaa [FILE]... [eza options]       long + all paged through bat (like lsda)
+  ezal --help
+
+Notes:
+  ezal/ezaa force --color=always --icons=always when piping to bat.
+  Warp uses bat --paging=never; other hosts use less -RFX via Invoke-BatPipe.
+  Related lsd helpers: lsdl, lsda
+'@ | Write-Host
+}
+function ezal {
+    <#
+    .SYNOPSIS
+      eza long listing paged through bat (eza -l | bat). Parity with lsdl.
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('h')]
+        [switch] $Help,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    $helpTokens = @('--help', '-help', '-h', '/?', '/help')
+    if ($Help -or ($RemainingArguments | Where-Object { $_ -in $helpTokens })) {
+        Show-EzaAliasHelp
+        return
+    }
+    if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
+        Write-Error 'eza not found on PATH. Install with: scoop install eza'
+        return
+    }
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    # Pipe is not a TTY: force color + icons.
+    & eza -l -h --git --group-directories-first --color=always --icons=always @RemainingArguments | Invoke-BatPipe
+}
+# Short name for paged eza -l (same as ezal)
+Set-Alias el ezal
+function ezaa {
+    <#
+    .SYNOPSIS
+      eza long listing including hidden files, paged through bat (eza -la | bat). Parity with lsda.
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('h')]
+        [switch] $Help,
+
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [object[]] $RemainingArguments
+    )
+    $helpTokens = @('--help', '-help', '-h', '/?', '/help')
+    if ($Help -or ($RemainingArguments | Where-Object { $_ -in $helpTokens })) {
+        Show-EzaAliasHelp
+        return
+    }
+    if (-not (Get-Command eza -ErrorAction SilentlyContinue)) {
+        Write-Error 'eza not found on PATH. Install with: scoop install eza'
+        return
+    }
+    if (-not (Get-Command bat -ErrorAction SilentlyContinue)) {
+        Write-Error 'bat not found on PATH. Install with: winget install sharkdp.bat'
+        return
+    }
+    & eza -l -h -a --git --group-directories-first --color=always --icons=always @RemainingArguments | Invoke-BatPipe
 }
 # Set-Alias cannot pass fixed args; use functions for lsd presets.
 # bat --style=-header-filename drops the STDIN header on pipes (keeps numbers/grid).
@@ -701,7 +785,7 @@ Notes:
   Outside Warp: bat pages via less -RFX (resolved less.exe; avoids SAC-blocked Scoop shims).
   In Warp: bat --paging=never (less clears/flashes the command block even with -X).
   For native lsd help, run:  lsd --help
-  Related eza helpers: e, ea, et
+  Related eza helpers: e, ea, et, el/ezal (paged -l), ezaa (paged -la)
 
 Examples:
   lsda
