@@ -170,8 +170,9 @@ if ($null -eq $script:BatPipeReservedRows) {
         $script:BatPipeReservedRows = [int]$env:BATPIPE_RESERVED_ROWS
     }
     elseif (Test-WarpTerminalHost) {
-        # Status/more line only — Warp pager prints into the command block (no fullscreen).
-        $script:BatPipeReservedRows = 1
+        # Warp sticky multi-line OMP prompt (~2 rows) + the "-- More --" footer (1 row).
+        # PageHeight = Height - reserved; first page must keep eza/lsd column headers visible.
+        $script:BatPipeReservedRows = 3
     }
     else {
         # less status line
@@ -255,14 +256,16 @@ function Write-PagedAnsiLines {
     $total = $Lines.Count
     if ($total -le 0) { return }
 
-    # Fits one screen: print everything, no prompt.
-    if ($total -le $PageHeight) {
+    # PageHeight is content rows only; the More/END footer is an extra row beyond that.
+    $page = [Math]::Max(1, $PageHeight)
+
+    # Fits one screen (content only): print everything, no prompt.
+    if ($total -le $page) {
         foreach ($line in $Lines) { Write-Host $line }
         return
     }
 
     $offset = 0
-    $page = [Math]::Max(1, $PageHeight)
     while ($true) {
         $end = [Math]::Min($offset + $page, $total)
         for ($i = $offset; $i -lt $end; $i++) {
@@ -274,6 +277,7 @@ function Write-PagedAnsiLines {
         }
 
         $shown = $end
+        # Footer is outside PageHeight (reserved in Get-HostTerminalSize).
         Write-Host -NoNewline "-- More -- $shown/$total  Space=next  b=back  q=quit -- " -ForegroundColor DarkCyan
         try {
             $key = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
