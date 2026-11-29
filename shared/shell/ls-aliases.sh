@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Shared list helpers for bash/zsh — parity with Windows PowerShell profile:
-#   e / ea / et (eza), el/ezal / ezaa (eza | bat), lsda / lsdl (lsd | bat), rgb (rg | bat)
+#   e / ea / et / el/ezal / ezaa (eza | bat), lsda / lsdl (lsd | bat), rgb (rg | bat)
 # Installed to ~/.config/environment-setup/shell/ by os/*/setup.sh and sourced from profiles.
 
 # less >= 633 treats Unicode Private Use Area as binary and prints <U+F115>
@@ -44,32 +44,22 @@ _env_setup_bat_pipe_style() {
   printf '%s' "${_ENV_SETUP_BAT_PIPE_STYLE}"
 }
 
-# eza (modern ls) — e / ea / et (no pager); ezal / ezaa (paged like lsdl / lsda)
-if command -v eza >/dev/null 2>&1; then
-  alias e='eza'
-  alias ea='eza -l -h -a --git --icons=always'
-  alias et='eza -l -h -T --git --icons=always'
-fi
-
+# eza (modern ls) — all pipe through bat (--paging=auto: page if taller than screen)
 _env_setup_eza_help() {
   cat <<'EOF'
 eza helpers (bash/zsh — Environment-setup)
 
-  e      eza
-  ea     eza -l -h -a --git --icons=always          (no pager)
-  et     eza -l -h -T --git --icons=always          (tree, no pager)
-  el/ezal  eza -l ... | bat                         (paged; like lsdl)
-  ezaa     eza -la ... | bat                        (paged; like lsda)
+  e        eza default | bat
+  ea       eza -l -h -a --git --icons | bat
+  et       eza -l -h -T --git --icons | bat   (tree)
+  el/ezal  eza -l ... | bat                   (like lsdl)
+  ezaa     eza -la ... | bat                  (like lsda)
+
+Paging: bat --paging=auto + less -RFX (only when output is taller than the viewport).
 EOF
 }
 
-ezal() {
-  case "${1:-}" in
-    -h | --help | -help | -\?)
-      _env_setup_eza_help
-      return 0
-      ;;
-  esac
+_env_setup_eza_bat() {
   if ! command -v eza >/dev/null 2>&1; then
     printf '%s\n' 'eza not found on PATH' >&2
     return 127
@@ -78,29 +68,34 @@ ezal() {
     printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
     return 127
   fi
-  command eza -l -h --git --group-directories-first --color=always --icons=always "$@" \
+  command eza "$@" \
     | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color=always --paging=auto --pager "less -RFX"
 }
-# Short name for paged eza -l
+
+e() {
+  case "${1:-}" in -h | --help | -help | -\?) _env_setup_eza_help; return 0 ;; esac
+  _env_setup_eza_bat --color=always --icons=always "$@"
+}
+
+ea() {
+  case "${1:-}" in -h | --help | -help | -\?) _env_setup_eza_help; return 0 ;; esac
+  _env_setup_eza_bat -l -h -a --git --group-directories-first --color=always --icons=always "$@"
+}
+
+et() {
+  case "${1:-}" in -h | --help | -help | -\?) _env_setup_eza_help; return 0 ;; esac
+  _env_setup_eza_bat -l -h -T --git --group-directories-first --color=always --icons=always "$@"
+}
+
+ezal() {
+  case "${1:-}" in -h | --help | -help | -\?) _env_setup_eza_help; return 0 ;; esac
+  _env_setup_eza_bat -l -h --git --group-directories-first --color=always --icons=always "$@"
+}
 alias el='ezal'
 
 ezaa() {
-  case "${1:-}" in
-    -h | --help | -help | -\?)
-      _env_setup_eza_help
-      return 0
-      ;;
-  esac
-  if ! command -v eza >/dev/null 2>&1; then
-    printf '%s\n' 'eza not found on PATH' >&2
-    return 127
-  fi
-  if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
-    printf '%s\n' 'bat not found on PATH (sudo apt install bat, or brew install bat)' >&2
-    return 127
-  fi
-  command eza -l -h -a --git --group-directories-first --color=always --icons=always "$@" \
-    | _env_setup_bat --style="$(_env_setup_bat_pipe_style)" --color=always --paging=auto --pager "less -RFX"
+  case "${1:-}" in -h | --help | -help | -\?) _env_setup_eza_help; return 0 ;; esac
+  _env_setup_eza_bat -l -h -a --git --group-directories-first --color=always --icons=always "$@"
 }
 
 _env_setup_lsd_help() {
