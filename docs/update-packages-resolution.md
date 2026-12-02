@@ -98,6 +98,21 @@ Fix in `os/windows/bin/update-packages.ps1`:
 
 After pull, re-run Windows setup or copy `os/windows/bin/update-packages.ps1` to the installed `update-packages` location so the next run picks up the fix.
 
+## 2026-12-01 Windows PowerShell winget skip under upgrade --all
+
+Symptoms: `update-packages` ran Winget successfully but **PowerShell stayed on an older build** (or stayed MSIX-only) even though `winget upgrade --id Microsoft.PowerShell` would move it forward.
+
+Root cause: `winget upgrade --all` frequently **skips or no-ops** the `Microsoft.PowerShell` MSIX package without an exact `--id` pass. Store/msstore noise can also mask DotNet-style timeouts when sources are not pinned.
+
+Fix in `os/windows/bin/update-packages.ps1`:
+
+- After the general Winget section, run an explicit **PowerShell (winget)** section.
+- `winget upgrade --id Microsoft.PowerShell --exact --source winget` with install fallback, benign exit codes, and transient retries (same pattern as .NET SDKs).
+- If `Microsoft.PowerShell.Preview` is installed, upgrade it too (optional; failure does not fail the summary).
+- General Winget pass gains `--include-unknown`.
+
+After pull, re-run Windows setup or copy `update-packages.ps1` / `.cmd` into `~/.local/bin`.
+
 ## Related docs
 
 - [macos-baseline.md](macos-baseline.md)

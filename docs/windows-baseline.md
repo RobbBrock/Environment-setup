@@ -28,13 +28,14 @@ Typical managers touched (when present):
 
 1. uv self-update  
 2. Scoop  
-3. Winget  
-4. npm (global)  
-5. uv tools (`uv tool upgrade --all`)  
-6. pip (via `python -m pip`, with SAC shim repair)  
-7. pipx, Chocolatey, cargo, gem, mise (if installed)  
-8. .NET SDKs — each installed **stable** major via `winget` (`Microsoft.DotNet.SDK.<N>`); if any prerelease/RC SDK is installed, also refresh `Microsoft.DotNet.SDK.Preview` (install fallback for VS/ARP)  
-9. Copilot CLI, Grok Build  
+3. Winget (`upgrade --all --include-unknown`)  
+4. **PowerShell 7** — explicit `winget upgrade --id Microsoft.PowerShell` (and Preview if installed); install fallback. Needed because MSIX PowerShell is often skipped or no-ops under plain `upgrade --all`  
+5. npm (global)  
+6. uv tools (`uv tool upgrade --all`)  
+7. pip (via `python -m pip`, with SAC shim repair)  
+8. pipx, Chocolatey, cargo, gem, mise (if installed)  
+9. .NET SDKs — each installed **stable** major via `winget` (`Microsoft.DotNet.SDK.<N>`); if any prerelease/RC SDK is installed, also refresh `Microsoft.DotNet.SDK.Preview` (install fallback for VS/ARP)  
+10. Copilot CLI, Grok Build  
 
 ### pip section behavior (post–SAC fix)
 
