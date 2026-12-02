@@ -1,0 +1,24 @@
+# Windows laptop OS SSH (WSL keeps :22; Windows OpenSSH on :2022)
+# Copy into ~/.ssh/config.d/ and Ensure: Include config.d/* in ~/.ssh/config
+# Adjust HostName if LAN IP / NetBird IP changes.
+
+Host robb-laptop-studio robb-laptop-studio.local
+  HostName 192.168.7.12
+  User robb_
+  Port 2022
+  IdentityFile ~/.ssh/id_ed25519_laptop
+  IdentitiesOnly yes
+  PreferredAuthentications publickey
+  PubkeyAuthentication yes
+  StrictHostKeyChecking accept-new
+
+# Windows laptop over NetBird mesh (OS OpenSSH)
+Host robb-laptop-studio-nb
+  HostName 100.110.80.239
+  User robb_
+  Port 2022
+  IdentityFile ~/.ssh/id_ed25519_laptop
+  IdentitiesOnly yes
+  PreferredAuthentications publickey
+  PubkeyAuthentication yes
+  StrictHostKeyChecking accept-new

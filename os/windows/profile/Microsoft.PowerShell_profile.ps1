@@ -92,20 +92,71 @@ function Test-LessExecutable {
     }
 }
 
+function Get-ScoopAppExecutable {
+    <#
+    .SYNOPSIS
+      Resolve a Scoop app binary, preferring versioned paths over apps\<name>\current\.
+    .NOTES
+      Elevated OpenSSH (admin users) cannot traverse Medium-integrity Scoop "current"
+      junctions (untrusted mount point). Versioned dirs work. See
+      Repair-ScoopShimsForElevated.ps1 and docs/windows-openssh-from-mac.md.
+    #>
+    param(
+        [Parameter(Mandatory)][string] $AppName,
+        [string] $RelativeExe
+    )
+    if ([string]::IsNullOrWhiteSpace($HOME)) { return $null }
+    if ([string]::IsNullOrWhiteSpace($RelativeExe)) {
+        $RelativeExe = "$AppName.exe"
+    }
+    $appRoot = Join-Path $HOME "scoop\apps\$AppName"
+    if (-not (Test-Path -LiteralPath $appRoot)) { return $null }
+    $verDirs = Get-ChildItem -LiteralPath $appRoot -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d' -and $_.Name -ne 'current' } |
+        Sort-Object {
+            try { [version]($_.Name -replace '[^\d.].*', '') } catch { [version]'0.0' }
+        } -Descending
+    foreach ($d in $verDirs) {
+        $p = Join-Path $d.FullName $RelativeExe
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    # Fall back to current only if traversable (non-elevated / reset junctions)
+    $cur = Join-Path $appRoot "current\$RelativeExe"
+    try {
+        if (Test-Path -LiteralPath $cur) { return $cur }
+    } catch { }
+    return $null
+}
+
 function Get-WorkingLessPath {
     $candidates = [System.Collections.Generic.List[string]]::new()
-    foreach ($p in @(
-            (Join-Path ${env:ProgramFiles} 'Git\usr\bin\less.exe')
-            (Join-Path ${env:ProgramFiles(x86)} 'Git\usr\bin\less.exe')
-            (Join-Path $env:LOCALAPPDATA 'Programs\Git\usr\bin\less.exe')
-            (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\less.exe')
-            (Join-Path $HOME '.local\bin\less.exe')
+    # NetBird SSH / minimal sessions may lack ProgramFiles(x86) (or even ProgramFiles).
+    # Join-Path throws if Path is null — only build candidates when the base exists.
+    $lessBases = [System.Collections.Generic.List[string]]::new()
+    foreach ($base in @(
+            ${env:ProgramFiles}
+            ${env:ProgramFiles(x86)}
+            $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs\Git' } else { $null })
+            $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links' } else { $null })
+            $(if ($HOME) { Join-Path $HOME '.local\bin' } else { $null })
         )) {
+        if (-not [string]::IsNullOrWhiteSpace($base)) { [void]$lessBases.Add($base) }
+    }
+    foreach ($base in $lessBases) {
+        # Git installs use usr\bin; winget Links and ~/.local/bin are flat.
+        if ($base -match '(?i)[\\/](Links|bin)$') {
+            $p = Join-Path $base 'less.exe'
+        } elseif ($base -match '(?i)Git$') {
+            $p = Join-Path $base 'usr\bin\less.exe'
+        } else {
+            # Program Files / Program Files (x86) roots
+            $p = Join-Path $base 'Git\usr\bin\less.exe'
+        }
         if ($p) { [void]$candidates.Add($p) }
     }
-    # Real scoop install (not the shim) — only if it still launches under SAC
-    $scoopLess = Join-Path $HOME 'scoop\apps\less\current\less.exe'
-    if (Test-Path -LiteralPath $scoopLess) { [void]$candidates.Add($scoopLess) }
+    # Real scoop install (not the shim) — prefer versioned path under elevated SSH
+    $scoopLess = Get-ScoopAppExecutable -AppName 'less' -RelativeExe 'less.exe'
+    if ($scoopLess) { [void]$candidates.Add($scoopLess) }
     foreach ($c in @(Get-Command less -All -ErrorAction SilentlyContinue)) {
         if ($c.Source) { [void]$candidates.Add($c.Source) }
     }
@@ -139,20 +190,22 @@ $script:WorkingLessPath = Get-WorkingLessPath
 if ($script:WorkingLessPath) {
     $env:BAT_PAGER = ('"{0}" -RFXS' -f $script:WorkingLessPath)
     # Prefer working less ahead of broken Scoop shim for anything that calls bare `less`.
-    $localLessCmd = Join-Path $HOME '.local\bin\less.cmd'
-    try {
-        $localBin = Join-Path $HOME '.local\bin'
-        if (-not (Test-Path -LiteralPath $localBin)) {
-            New-Item -ItemType Directory -Force -Path $localBin | Out-Null
-        }
-        $cmdBody = "@echo off`r`n`"{0}`" %*`r`n" -f $script:WorkingLessPath
-        $existing = if (Test-Path -LiteralPath $localLessCmd) {
-            Get-Content -LiteralPath $localLessCmd -Raw -ErrorAction SilentlyContinue
-        } else { '' }
-        if ($existing -ne $cmdBody) {
-            Set-Content -LiteralPath $localLessCmd -Value $cmdBody -Encoding ascii -NoNewline
-        }
-    } catch { }
+    if (-not [string]::IsNullOrWhiteSpace($HOME)) {
+        $localLessCmd = Join-Path $HOME '.local\bin\less.cmd'
+        try {
+            $localBin = Join-Path $HOME '.local\bin'
+            if (-not (Test-Path -LiteralPath $localBin)) {
+                New-Item -ItemType Directory -Force -Path $localBin | Out-Null
+            }
+            $cmdBody = "@echo off`r`n`"{0}`" %*`r`n" -f $script:WorkingLessPath
+            $existing = if (Test-Path -LiteralPath $localLessCmd) {
+                Get-Content -LiteralPath $localLessCmd -Raw -ErrorAction SilentlyContinue
+            } else { '' }
+            if ($existing -ne $cmdBody) {
+                Set-Content -LiteralPath $localLessCmd -Value $cmdBody -Encoding ascii -NoNewline
+            }
+        } catch { }
+    }
 }
 
 function Test-WarpTerminalHost {
@@ -1040,12 +1093,17 @@ function lsda {
         Show-LsdAliasHelp
         return
     }
-    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+    $lsdExe = Get-ScoopAppExecutable -AppName 'lsd' -RelativeExe 'lsd.exe'
+    if (-not $lsdExe) {
+        $cmd = Get-Command lsd -ErrorAction SilentlyContinue
+        if ($cmd) { $lsdExe = $cmd.Source }
+    }
+    if (-not $lsdExe) {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
     # Pipe is not a TTY: force color + icons. Do NOT pass --width — this lsd rejects it.
-    & lsd -l -a --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
+    & $lsdExe -l -a --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 function lsdl {
     <#
@@ -1071,12 +1129,17 @@ function lsdl {
         Show-LsdAliasHelp
         return
     }
-    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+    $lsdExe = Get-ScoopAppExecutable -AppName 'lsd' -RelativeExe 'lsd.exe'
+    if (-not $lsdExe) {
+        $cmd = Get-Command lsd -ErrorAction SilentlyContinue
+        if ($cmd) { $lsdExe = $cmd.Source }
+    }
+    if (-not $lsdExe) {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
     # Do NOT pass --width — this lsd build errors: unexpected argument '--width'.
-    & lsd -l --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
+    & $lsdExe -l --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | less.
 function rgb {

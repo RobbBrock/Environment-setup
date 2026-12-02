@@ -92,3 +92,28 @@ if [ -d "$HOME/.config/environment-setup/overlays" ]; then
   done
   unset _ov
 fi
+
+# Warp's SSH wrapper injects bash/zsh bootstrap into the remote session.
+# Windows OpenSSH DefaultShell is pwsh, so that bootstrap throws ParserError and drops the session.
+# Use plain /usr/bin/ssh for these Windows laptop hosts (Warpify SSH does not support Windows remotes).
+# Override host list: export WARP_BYPASS_SSH_HOSTS="host1|host2|ip"
+ssh() {
+  local _win=0 _a
+  local _pat="${WARP_BYPASS_SSH_HOSTS:-robb-laptop-studio|robb-laptop-studio.local|robb-laptop-studio-nb|192.168.7.12|100.110.80.239|robb-laptop-studio.netbird.cloud}"
+  for _a in "$@"; do
+    [[ "$_a" == -* ]] && continue
+    if print -r -- "$_a" | grep -Eq "^($_pat)$"; then
+      _win=1
+      break
+    fi
+  done
+  if (( _win )); then
+    command ssh "$@"
+  elif typeset -f warp_ssh_helper >/dev/null 2>&1; then
+    warp_ssh_helper "$@"
+  elif [[ -n "${WARP_SSH_HELPER:-}" && -x "${WARP_SSH_HELPER}" ]]; then
+    "${WARP_SSH_HELPER}" "$@"
+  else
+    command ssh "$@"
+  fi
+}

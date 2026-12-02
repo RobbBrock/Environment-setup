@@ -40,6 +40,20 @@ Ensure-GitHubCli.ps1 -Soft
 
 See also: [docs/application-control-and-tooling.md](../docs/application-control-and-tooling.md).
 
+## Windows OpenSSH (Mac clients) + Scoop under elevated SSH
+
+WSL often owns port **22**. Use Windows OpenSSH on **2022**, DefaultShell **pwsh**, and admin authorized keys. Full write-up: [docs/windows-openssh-from-mac.md](../docs/windows-openssh-from-mac.md).
+
+```powershell
+# Elevated once
+pwsh -File .\os\windows\bin\Install-OpenSshServer.ps1 -Port 2022
+
+# After scoop install/update (or when lsdl fails only over SSH)
+pwsh -File .\os\windows\bin\Repair-ScoopShimsForElevated.ps1
+```
+
+Admin SSH sessions are always elevated (OpenSSH by design). Scoop `current` junctions break under High integrity unless shims point at versioned app paths.
+
 ## Warp + Cursor Agent MCP (optional)
 
 Bridge Warp Agent to the Cursor Agent CLI via a local MCP server (`cursor-agent`).
