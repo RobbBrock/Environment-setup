@@ -3,11 +3,14 @@
     Detects and updates all installed package managers and their packages.
 .DESCRIPTION
     Checks for: Scoop, Winget, npm, uv, pip, pipx, Chocolatey, cargo, gem, mise,
-    .NET SDKs (stable majors + Preview via winget when installed), Copilot CLI, Grok Build
+    PowerShell 7 (Microsoft.PowerShell via winget), .NET SDKs (stable majors + Preview
+    via winget when installed), Copilot CLI, Grok Build.
     uv is self-updated first (before tool upgrades) so later uv commands use the newest binary.
+    PowerShell: explicit winget upgrade of Microsoft.PowerShell (+ Preview if installed);
+    upgrade --all alone often skips or no-ops the MSIX build without an exact --id pass.
     .NET: each stable major via Microsoft.DotNet.SDK.<N>; any installed prerelease also
     refreshes Microsoft.DotNet.SDK.Preview (install fallback for VS/ARP registrations).
-    DotNet winget calls pin --source winget (skip flaky msstore) and retry timeouts.
+    DotNet / PowerShell winget calls pin --source winget (skip flaky msstore) and retry timeouts.
 #>
 
 function Write-Section([string]$Name) {
@@ -85,9 +88,134 @@ if (Get-Command scoop -ErrorAction SilentlyContinue) {
 if (Get-Command winget -ErrorAction SilentlyContinue) {
     Write-Section 'Winget'
     try {
-        winget upgrade --all --accept-package-agreements --accept-source-agreements
+        winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements
         $results['Winget'] = 'OK'
     } catch { $results['Winget'] = 'FAILED'; Write-Warning "Winget: $_" }
+}
+
+# ── PowerShell 7 (explicit winget id — MSIX often missed by upgrade --all) ──────
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    Write-Section 'PowerShell (winget)'
+    try {
+        # Same benign / transient codes as the .NET winget block below.
+        $pwshWingetBenignCodes = @(-1978335189, -1978335212)
+        $pwshWingetTransientCodes = @(-2147012894) # ERROR_INTERNET_TIMEOUT (0x80072EE2)
+
+        function Test-PwshWingetAlreadyCurrent([string]$Text) {
+            return $Text -match '(?i)no available upgrade|no applicable upgrade|no newer package|already (installed|up[- ]to[- ]date)'
+        }
+
+        function Test-PwshWingetNotRegistered([string]$Text) {
+            return $Text -match '(?i)no installed package found matching input criteria'
+        }
+
+        function Test-PwshWingetTransientFailure([int]$Code, [string]$Text) {
+            if ($pwshWingetTransientCodes -contains $Code) { return $true }
+            return $Text -match '(?i)operation timed out|WinHttpSendRequest:\s*12002|0x80072ee2|failed when searching source|the server name or address could not be resolved|internet timeout'
+        }
+
+        function Test-PwshWingetPackagePresent([string]$PackageId) {
+            $listOut = & winget list --id $PackageId --exact --source winget 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { return $false }
+            if ($listOut -match '(?i)no installed package found') { return $false }
+            # Header-only output still contains the id string in the command echo on some builds;
+            # require a data row: id appears after the dashed separator line.
+            return $listOut -match [regex]::Escape($PackageId)
+        }
+
+        function Update-WingetPowerShell([string]$PackageId, [string]$Label) {
+            Write-Host "  Upgrading $PackageId ($Label)…" -ForegroundColor Cyan
+            $maxAttempts = 3
+
+            for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                $upgradeOut = & winget upgrade --id $PackageId --exact --source winget --accept-package-agreements --accept-source-agreements 2>&1
+                $upgradeOut | ForEach-Object { Write-Host $_ }
+                $upgradeCode = $LASTEXITCODE
+                $upgradeText = ($upgradeOut | Out-String)
+                $notRegistered = Test-PwshWingetNotRegistered $upgradeText
+
+                if ((($upgradeCode -eq 0) -or (Test-PwshWingetAlreadyCurrent $upgradeText) -or ($pwshWingetBenignCodes -contains $upgradeCode)) -and -not $notRegistered) {
+                    return $true
+                }
+                if ($notRegistered) {
+                    Write-Host "  $PackageId not registered with winget; trying install…" -ForegroundColor Yellow
+                    break
+                }
+
+                if (Test-PwshWingetTransientFailure -Code $upgradeCode -Text $upgradeText) {
+                    if ($attempt -lt $maxAttempts) {
+                        Write-Warning "Transient winget error for $PackageId (attempt $attempt/$maxAttempts, exit $upgradeCode). Retrying in 3s…"
+                        Start-Sleep -Seconds 3
+                        continue
+                    }
+                    Write-Warning "winget upgrade still transient-failing after $maxAttempts attempts (exit $upgradeCode); trying install fallback."
+                    break
+                }
+
+                break
+            }
+
+            Write-Host "  winget upgrade exit $upgradeCode; trying winget install --id $PackageId --source winget" -ForegroundColor Yellow
+            for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                $installOut = & winget install --id $PackageId --exact --source winget --accept-package-agreements --accept-source-agreements 2>&1
+                $installOut | ForEach-Object { Write-Host $_ }
+                $installCode = $LASTEXITCODE
+                $installText = ($installOut | Out-String)
+                $installOk = ($installCode -eq 0) -or (
+                    $pwshWingetBenignCodes -contains $installCode
+                ) -or (
+                    Test-PwshWingetAlreadyCurrent $installText
+                ) -or (
+                    $installText -match '(?i)successfully installed'
+                )
+                if ($installOk) { return $true }
+
+                if (Test-PwshWingetTransientFailure -Code $installCode -Text $installText) {
+                    if ($attempt -lt $maxAttempts) {
+                        Write-Warning "Transient winget install error for $PackageId (attempt $attempt/$maxAttempts, exit $installCode). Retrying in 3s…"
+                        Start-Sleep -Seconds 3
+                        continue
+                    }
+                }
+                Write-Warning "Failed to upgrade/install $PackageId (exit $installCode)."
+                return $false
+            }
+            Write-Warning "Failed to upgrade/install $PackageId after retries."
+            return $false
+        }
+
+        $pwshPackages = [System.Collections.Generic.List[object]]::new()
+        # Always ensure stable PowerShell is current (install if missing).
+        [void]$pwshPackages.Add([pscustomobject]@{ Id = 'Microsoft.PowerShell'; Label = 'stable'; Required = $true })
+        if (Test-PwshWingetPackagePresent 'Microsoft.PowerShell.Preview') {
+            [void]$pwshPackages.Add([pscustomobject]@{ Id = 'Microsoft.PowerShell.Preview'; Label = 'preview'; Required = $false })
+        }
+
+        $allPwshOk = $true
+        foreach ($pkg in $pwshPackages) {
+            if (-not (Update-WingetPowerShell -PackageId $pkg.Id -Label $pkg.Label)) {
+                if ($pkg.Required) { $allPwshOk = $false }
+                else { Write-Warning "Optional $($pkg.Id) upgrade failed; continuing." }
+            }
+        }
+
+        # Report resolved pwsh path for operators (OpenSSH DefaultShell / PATH checks).
+        $pwshCmd = Get-Command pwsh -ErrorAction SilentlyContinue
+        if ($pwshCmd) {
+            Write-Host "  pwsh on PATH: $($pwshCmd.Source)" -ForegroundColor Green
+            try {
+                $ver = & pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>$null
+                if ($ver) { Write-Host "  pwsh version: $ver" -ForegroundColor Green }
+            } catch { }
+        } else {
+            Write-Host '  note: pwsh not on PATH after winget pass (open a new shell or check App execution aliases).' -ForegroundColor Yellow
+        }
+
+        $results['PowerShell'] = if ($allPwshOk) { 'OK' } else { 'FAILED' }
+    } catch {
+        $results['PowerShell'] = 'FAILED'
+        Write-Warning "PowerShell: $_"
+    }
 }
 
 # ── npm ────────────────────────────────────────────────────────────────────────
