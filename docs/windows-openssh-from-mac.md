@@ -88,7 +88,9 @@ Or append the Host blocks manually. Defaults used here:
 
 Warp’s SSH/Warpify path injects **bash** bootstrap. Windows DefaultShell is **pwsh**, so bare Warpified `ssh` can `ParserError` and drop the session.
 
-`os/macos/profile/zshrc` installs an `ssh()` function that uses **`command ssh`** for the Windows laptop host names/IPs so sessions stay plain OpenSSH.
+`os/macos/profile/zshrc` installs an `ssh()` function that uses **`command ssh`** for Windows OpenSSH host names/IPs (laptop + brocksfcbk1) so sessions stay plain OpenSSH.
+
+Also see `os/macos/ssh/config.d/brocksfcbk1`.
 
 Manual bypass anytime:
 

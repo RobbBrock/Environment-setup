@@ -1,0 +1,24 @@
+# Windows desktop OS SSH (OpenSSH on :2022)
+# Copy into ~/.ssh/config.d/ and ensure: Include config.d/* in ~/.ssh/config
+# Adjust HostName if LAN IP / NetBird IP changes.
+
+Host brocksfcbk1 brocksfcbk1.local
+  HostName 192.168.7.26
+  User robb_
+  Port 2022
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+  PreferredAuthentications publickey
+  PubkeyAuthentication yes
+  StrictHostKeyChecking accept-new
+
+# Windows desktop over NetBird mesh (OS OpenSSH)
+Host brocksfcbk1-nb
+  HostName 100.110.53.118
+  User robb_
+  Port 2022
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+  PreferredAuthentications publickey
+  PubkeyAuthentication yes
+  StrictHostKeyChecking accept-new

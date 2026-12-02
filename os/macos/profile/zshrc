@@ -99,7 +99,7 @@ fi
 # Override host list: export WARP_BYPASS_SSH_HOSTS="host1|host2|ip"
 ssh() {
   local _win=0 _a
-  local _pat="${WARP_BYPASS_SSH_HOSTS:-robb-laptop-studio|robb-laptop-studio.local|robb-laptop-studio-nb|192.168.7.12|100.110.80.239|robb-laptop-studio.netbird.cloud}"
+  local _pat="${WARP_BYPASS_SSH_HOSTS:-robb-laptop-studio|robb-laptop-studio.local|robb-laptop-studio-nb|192.168.7.12|100.110.80.239|robb-laptop-studio.netbird.cloud|brocksfcbk1|brocksfcbk1.local|brocksfcbk1-nb|brocksfcbk1.netbird.cloud|192.168.7.26|100.110.53.118}"
   for _a in "$@"; do
     [[ "$_a" == -* ]] && continue
     if print -r -- "$_a" | grep -Eq "^($_pat)$"; then
