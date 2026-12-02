@@ -92,6 +92,42 @@ function Test-LessExecutable {
     }
 }
 
+function Get-ScoopAppExecutable {
+    <#
+    .SYNOPSIS
+      Resolve a Scoop app binary, preferring versioned paths over apps\<name>\current\.
+    .NOTES
+      Elevated OpenSSH (admin users) cannot traverse Medium-integrity Scoop "current"
+      junctions (untrusted mount point). Versioned dirs work. See
+      Repair-ScoopShimsForElevated.ps1 and docs/windows-openssh-from-mac.md.
+    #>
+    param(
+        [Parameter(Mandatory)][string] $AppName,
+        [string] $RelativeExe
+    )
+    if ([string]::IsNullOrWhiteSpace($HOME)) { return $null }
+    if ([string]::IsNullOrWhiteSpace($RelativeExe)) {
+        $RelativeExe = "$AppName.exe"
+    }
+    $appRoot = Join-Path $HOME "scoop\apps\$AppName"
+    if (-not (Test-Path -LiteralPath $appRoot)) { return $null }
+    $verDirs = Get-ChildItem -LiteralPath $appRoot -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d' -and $_.Name -ne 'current' } |
+        Sort-Object {
+            try { [version]($_.Name -replace '[^\d.].*', '') } catch { [version]'0.0' }
+        } -Descending
+    foreach ($d in $verDirs) {
+        $p = Join-Path $d.FullName $RelativeExe
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    # Fall back to current only if traversable (non-elevated / reset junctions)
+    $cur = Join-Path $appRoot "current\$RelativeExe"
+    try {
+        if (Test-Path -LiteralPath $cur) { return $cur }
+    } catch { }
+    return $null
+}
+
 function Get-WorkingLessPath {
     $candidates = [System.Collections.Generic.List[string]]::new()
     # NetBird SSH / minimal sessions may lack ProgramFiles(x86) (or even ProgramFiles).
@@ -118,11 +154,9 @@ function Get-WorkingLessPath {
         }
         if ($p) { [void]$candidates.Add($p) }
     }
-    # Real scoop install (not the shim) — only if it still launches under SAC
-    if (-not [string]::IsNullOrWhiteSpace($HOME)) {
-        $scoopLess = Join-Path $HOME 'scoop\apps\less\current\less.exe'
-        if (Test-Path -LiteralPath $scoopLess) { [void]$candidates.Add($scoopLess) }
-    }
+    # Real scoop install (not the shim) — prefer versioned path under elevated SSH
+    $scoopLess = Get-ScoopAppExecutable -AppName 'less' -RelativeExe 'less.exe'
+    if ($scoopLess) { [void]$candidates.Add($scoopLess) }
     foreach ($c in @(Get-Command less -All -ErrorAction SilentlyContinue)) {
         if ($c.Source) { [void]$candidates.Add($c.Source) }
     }
@@ -1059,12 +1093,17 @@ function lsda {
         Show-LsdAliasHelp
         return
     }
-    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+    $lsdExe = Get-ScoopAppExecutable -AppName 'lsd' -RelativeExe 'lsd.exe'
+    if (-not $lsdExe) {
+        $cmd = Get-Command lsd -ErrorAction SilentlyContinue
+        if ($cmd) { $lsdExe = $cmd.Source }
+    }
+    if (-not $lsdExe) {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
     # Pipe is not a TTY: force color + icons. Do NOT pass --width — this lsd rejects it.
-    & lsd -l -a --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
+    & $lsdExe -l -a --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 function lsdl {
     <#
@@ -1090,12 +1129,17 @@ function lsdl {
         Show-LsdAliasHelp
         return
     }
-    if (-not (Get-Command lsd -ErrorAction SilentlyContinue)) {
+    $lsdExe = Get-ScoopAppExecutable -AppName 'lsd' -RelativeExe 'lsd.exe'
+    if (-not $lsdExe) {
+        $cmd = Get-Command lsd -ErrorAction SilentlyContinue
+        if ($cmd) { $lsdExe = $cmd.Source }
+    }
+    if (-not $lsdExe) {
         Write-Error 'lsd not found on PATH. Install with: scoop install lsd'
         return
     }
     # Do NOT pass --width — this lsd build errors: unexpected argument '--width'.
-    & lsd -l --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
+    & $lsdExe -l --group-directories-first --color=always --icon=always @RemainingArguments | Invoke-BatPipe
 }
 # Set-Alias cannot pass fixed args or pipes; use a function for rg | less.
 function rgb {
