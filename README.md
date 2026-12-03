@@ -1,6 +1,6 @@
 # Environment-setup
 
-Personal developer environment for **RobbBrock**: shell profiles, custom commands, host baselines, and `update-packages` across Windows, Ubuntu/WSL, macOS, and Raspberry Pi OS.
+Personal developer environment for **RobbBrock**: shell profiles, custom commands, host baselines, and `update-packages` across Windows, Ubuntu/WSL, macOS, Raspberry Pi OS, and Synology DSM (prompt docs).
 
 This repo is **not** part of zSCOUT or other product organizations.
 
@@ -10,6 +10,7 @@ This repo is **not** part of zSCOUT or other product organizations.
 | `os/ubuntu/` | Ubuntu Desktop/Server and **WSL Ubuntu** |
 | `os/macos/` | macOS (bash + zsh) |
 | `os/raspberry-pi/` | Raspberry Pi OS |
+| `os/synology/` | Synology DSM (manual Oh My Posh + zsh; see docs) |
 
 ## Quick start (new machine)
 
@@ -85,6 +86,7 @@ Environment-setup/
     ubuntu/                # setup.sh, profile/ (+ WSL overlays), bin/
     macos/
     raspberry-pi/
+    synology/              # DSM templates + docs (no setup.sh yet)
   worktrees/               # git worktrees for parallel agents (contents gitignored)
 ```
 
@@ -107,7 +109,9 @@ Details: [`shared/agent-bootstrap/README.md`](shared/agent-bootstrap/README.md).
 
 ## Oh My Posh (unified prompt)
 
-All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubuntu, macOS, and Raspberry Pi show the same two-line prompt:
+All platforms use the same **quick-term** theme so Windows PowerShell, WSL/Ubuntu, macOS, and Raspberry Pi show the same two-line prompt.
+
+**Synology DSM** (e.g. brockstation): Warp SSH needs **user-local zsh** + Oh My Posh **`rprompt`** — bash right-align breaks under Warp. Full steps: [docs/synology-nas-oh-my-posh.md](docs/synology-nas-oh-my-posh.md). Templates: [`os/synology/`](os/synology/).
 
 **OS icon · hostname · [Elevated] · user · path · git** · (right: duration · clock), then `$` / `#`.
 
@@ -159,6 +163,7 @@ Otherwise they search configs in this order, then fall back to bare `oh-my-posh 
 | PowerShell 7 | `os/windows/profile/Microsoft.PowerShell_profile.ps1` → live `Microsoft.PowerShell_profile.ps1` |
 | bash (Ubuntu/WSL/Pi/macOS) | `os/*/profile/bashrc` → `~/.bashrc` |
 | zsh (macOS) | `os/macos/profile/zshrc` → `~/.zshrc` |
+| zsh (Synology DSM) | `os/synology/profile/zshrc` (+ bash/sh handoff) — see [Synology OMP doc](docs/synology-nas-oh-my-posh.md) |
 
 **Windows note:** the profile caches `oh-my-posh init pwsh` to `oh-my-posh.init.ps1` next to the theme and loads Oh My Posh **once per process** (`$global:__EnvironmentSetupOmpLoaded`). That avoids Warp treating a mid-session re-init as a nested shell.
 

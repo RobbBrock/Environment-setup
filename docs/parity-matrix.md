@@ -15,3 +15,17 @@
 | bashrc overlays | n/a | WSL overlay | optional | optional |
 | eza (`e` / `ea` / `et`) | winget + pwsh aliases | apt + shared `ls-aliases.sh` | brew + shared `ls-aliases.sh` | apt + shared `ls-aliases.sh` |
 | lsd (`lsda` / `lsdl`) + `rgb` | scoop/winget + pwsh functions | apt + shared `ls-aliases.sh` (bat/batcat) | brew + shared `ls-aliases.sh` | apt + shared `ls-aliases.sh` |
+
+## Synology DSM
+
+Not a full `update-packages` target yet. Prompt/SSH baseline:
+
+| Feature | Synology DSM |
+|---------|----------------|
+| OS packages | DSM Package Center / optional Entware |
+| Oh My Posh | User-local binary + **zsh** (Warp rprompt) — [synology-nas-oh-my-posh.md](synology-nas-oh-my-posh.md) |
+| Login shell | `/bin/sh` → exec portable zsh |
+| setup script | Templates only (`os/synology/`); no `setup.sh` yet |
+| scp | Often disabled; use SSH file transfer |
+
+Baseline: [synology-baseline.md](synology-baseline.md).
