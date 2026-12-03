@@ -1,0 +1,9 @@
+# ~/.zprofile — Synology DSM
+if [[ -d /volume1/homes/robb ]]; then
+  export HOME=/volume1/homes/robb
+fi
+ZSH_BIN_ROOT="${ZSH_BIN_ROOT:-$HOME/.local/zsh-bin}"
+export PATH="$HOME/.local/bin:$ZSH_BIN_ROOT/bin:$PATH"
+if [[ -d $ZSH_BIN_ROOT/share/zsh/5.8/functions ]]; then
+  fpath=($ZSH_BIN_ROOT/share/zsh/5.8/functions $fpath)
+fi

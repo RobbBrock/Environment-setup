@@ -1,0 +1,45 @@
+# ~/.zshrc — Synology DSM (Environment-setup os/synology)
+# Warp Shell PS1 supports right-sided prompts in zsh (NOT bash).
+# Docs: docs/synology-nas-oh-my-posh.md
+
+if [[ -d /volume1/homes/robb ]]; then
+  export HOME=/volume1/homes/robb
+fi
+
+# Portable zsh (romkatv/zsh-bin): fpath before any hooks
+ZSH_BIN_ROOT="${ZSH_BIN_ROOT:-$HOME/.local/zsh-bin}"
+if [[ -d $ZSH_BIN_ROOT/share/zsh/5.8/functions ]]; then
+  fpath=($ZSH_BIN_ROOT/share/zsh/5.8/functions $fpath)
+elif [[ -d $ZSH_BIN_ROOT/share/zsh ]]; then
+  # fallback: first versioned functions dir
+  for _f in $ZSH_BIN_ROOT/share/zsh/*/functions(N); do
+    fpath=($_f $fpath)
+    break
+  done
+  unset _f
+fi
+if [[ -d $ZSH_BIN_ROOT/lib/zsh ]]; then
+  module_path=($ZSH_BIN_ROOT/lib/zsh $module_path)
+fi
+
+typeset -U path fpath
+path=(
+  $HOME/.local/bin
+  $ZSH_BIN_ROOT/bin
+  $path
+)
+export PATH
+
+autoload -Uz add-zsh-hook 2>/dev/null || true
+
+OMP_BIN="$HOME/.local/bin/oh-my-posh"
+OMP_CFG="$HOME/.config/oh-my-posh/quick-term.omp.json"
+[[ -f $OMP_CFG ]] || OMP_CFG="$HOME/.config/oh-my-posh/config.omp.json"
+
+if [[ -x $OMP_BIN && -f $OMP_CFG ]]; then
+  eval "$($OMP_BIN init zsh --config $OMP_CFG)"
+  export ENVIRONMENT_SETUP_OMP_LOADED=1
+fi
+
+setopt PROMPT_SUBST INTERACTIVE_COMMENTS
+unsetopt BEEP

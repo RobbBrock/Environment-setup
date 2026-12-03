@@ -8,6 +8,7 @@ One prompt theme for every host that uses this repo:
 - Ubuntu / WSL bash
 - macOS zsh and bash
 - Raspberry Pi OS bash
+- Synology DSM (Warp SSH): **zsh** + `rprompt` — see [docs/synology-nas-oh-my-posh.md](../../docs/synology-nas-oh-my-posh.md)
 
 Theme file: **`quick-term.omp.json`** (Oh My Posh “quick-term” layout).
 
@@ -103,3 +104,13 @@ sudo bash --noprofile -i -c 'oh-my-posh print primary --config /etc/oh-my-posh/q
 Windows: open an **Administrator** PowerShell tab to see **Elevated**.
 
 Root README: [Oh My Posh (unified prompt)](../../README.md#oh-my-posh-unified-prompt).
+
+### Synology / Warp SSH
+
+DSM login is `/bin/sh` (often bash-as-sh). Warp supports right-sided prompts for **zsh/fish, not bash**. On the NAS:
+
+1. Install user-local `oh-my-posh` (`posh-linux-amd64`) and portable **zsh** (romkatv/zsh-bin).
+2. Use theme with right block **`type: rprompt`** and `mapped_locations` for `/volume1/homes/…` and `/var/services/homes/…`.
+3. Interactive sh/bash **exec** zsh; set portable zsh `fpath` before `oh-my-posh init zsh`.
+
+Step-by-step: [docs/synology-nas-oh-my-posh.md](../../docs/synology-nas-oh-my-posh.md). Templates: [os/synology/profile/](../../os/synology/profile/).

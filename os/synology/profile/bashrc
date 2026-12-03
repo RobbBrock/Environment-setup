@@ -1,0 +1,46 @@
+# ~/.bashrc — Synology DSM
+# Warp does not support bash right-sided prompts over this SSH path; hand off to zsh.
+# Docs: docs/synology-nas-oh-my-posh.md
+# Skip: OH_MY_POSH_SKIP_ZSH=1
+
+case "${0##*/}" in
+  sh|-sh|bash|-bash)
+    if [ -z "${OH_MY_POSH_SKIP_ZSH:-}" ]; then
+      _zsh=""
+      for _c in \
+        /volume1/homes/robb/.local/bin/zsh \
+        /volume1/homes/robb/.local/zsh-bin/bin/zsh \
+        "${HOME}/.local/bin/zsh" \
+        "${HOME}/.local/zsh-bin/bin/zsh"
+      do
+        if [ -x "$_c" ]; then
+          _zsh="$_c"
+          break
+        fi
+      done
+      if [ -n "$_zsh" ]; then
+        case $- in
+          *i*)
+            export SHELL="$_zsh"
+            exec "$_zsh" -l
+            ;;
+        esac
+        if [ -n "${SSH_TTY:-}${SSH_CONNECTION:-}" ] || [ -t 0 ] || [ -t 1 ]; then
+          export SHELL="$_zsh"
+          exec "$_zsh" -l
+        fi
+      fi
+    fi
+    ;;
+esac
+
+case $- in
+  *i*) ;;
+  *) return 0 2>/dev/null || exit 0 ;;
+esac
+
+if [ -d /volume1/homes/robb ]; then
+  HOME=/volume1/homes/robb
+  export HOME
+fi
+PS1='[\u@\h \W] (zsh-missing) \$ '

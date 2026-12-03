@@ -1,0 +1,27 @@
+# ~/.profile — Synology DSM (login sh backup path)
+[ -d /volume1/homes/robb ] && HOME=/volume1/homes/robb && export HOME
+case ":${PATH}:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) PATH="$HOME/.local/bin:$HOME/.local/zsh-bin/bin:${PATH:-/usr/bin:/bin}"; export PATH ;;
+esac
+case "${0##*/}" in
+  sh|-sh|bash|-bash)
+    if [ -z "${OH_MY_POSH_SKIP_ZSH:-}" ]; then
+      for _c in \
+        "$HOME/.local/bin/zsh" \
+        "$HOME/.local/zsh-bin/bin/zsh" \
+        /volume1/homes/robb/.local/bin/zsh
+      do
+        if [ -x "$_c" ]; then
+          case $- in
+            *i*) export SHELL="$_c"; exec "$_c" -l ;;
+          esac
+          if [ -n "${SSH_TTY:-}${SSH_CONNECTION:-}" ] || [ -t 0 ] || [ -t 1 ]; then
+            export SHELL="$_c"
+            exec "$_c" -l
+          fi
+        fi
+      done
+    fi
+    ;;
+esac
