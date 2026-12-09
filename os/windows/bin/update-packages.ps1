@@ -540,9 +540,126 @@ if (Get-Command copilot -ErrorAction SilentlyContinue) {
 if (Get-Command grok -ErrorAction SilentlyContinue) {
     Write-Section 'Grok Build'
     try {
-        grok update
-        $results['Grok Build'] = 'OK'
-    } catch { $results['Grok Build'] = 'FAILED'; Write-Warning "Grok Build: $_" }
+        $grokOk = $false
+        $grokMaxAttempts = 5
+        $grokDl = Join-Path $env:USERPROFILE '.grok\downloads'
+
+        function Install-GrokFromDownloads {
+            if (-not (Test-Path $grokDl)) { return $false }
+            $candidate = Get-ChildItem $grokDl -File -ErrorAction SilentlyContinue |
+                Where-Object {
+                    $_.Name -match '^agent-host-.*-windows-x86_64\.exe$' -or
+                    $_.Name -match '^agent-host-.*-windows-x86_64\.exe\.[^.]+\.tmp\.exe$'
+                } |
+                Sort-Object LastWriteTime -Descending |
+                Select-Object -First 1
+            if (-not $candidate) { return $false }
+
+            $finalName = if ($candidate.Name -match '^(agent-host-.*?-windows-x86_64\.exe)') { $Matches[1] } else { $null }
+            if (-not $finalName) { return $false }
+            $finalPath = Join-Path $grokDl $finalName
+
+            if ($candidate.FullName -ne $finalPath) {
+                $renamed = $false
+                for ($r = 1; $r -le 15; $r++) {
+                    try {
+                        if (Test-Path $finalPath) {
+                            Remove-Item -LiteralPath $finalPath -Force -ErrorAction Stop
+                        }
+                        Move-Item -LiteralPath $candidate.FullName -Destination $finalPath -Force -ErrorAction Stop
+                        $renamed = $true
+                        break
+                    } catch {
+                        Start-Sleep -Seconds 2
+                    }
+                }
+                if (-not $renamed) {
+                    Write-Warning "Grok Build: could not finalize download $($candidate.Name) (file lock)."
+                    return $false
+                }
+            }
+
+            $verOut = & $finalPath --version 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -and $verOut -notmatch 'grok\s+\d') {
+                Write-Warning "Grok Build: downloaded binary failed --version check."
+                return $false
+            }
+
+            $binDir = Join-Path $env:USERPROFILE '.grok\bin'
+            foreach ($name in @('grok.exe', 'agent.exe')) {
+                $target = Join-Path $binDir $name
+                $copied = $false
+                for ($c = 1; $c -le 10; $c++) {
+                    try {
+                        Copy-Item -LiteralPath $finalPath -Destination $target -Force -ErrorAction Stop
+                        $copied = $true
+                        break
+                    } catch {
+                        Start-Sleep -Seconds 1
+                    }
+                }
+                if (-not $copied) {
+                    Write-Warning "Grok Build: could not replace $name (file lock)."
+                    return $false
+                }
+            }
+
+            # Best-effort metadata sync from the binary version string.
+            if ($verOut -match 'public\s+(\d+\.\d+\.\d+)') {
+                $pub = $Matches[1]
+                $meta = @{
+                    version        = $pub
+                    stable_version = $pub
+                    checked_at     = (Get-Date).ToUniversalTime().ToString('o')
+                } | ConvertTo-Json
+                Set-Content -Path (Join-Path $env:USERPROFILE '.grok\version.json') -Value $meta -Encoding utf8
+                Set-Content -Path (Join-Path $env:USERPROFILE '.grok\.metadata_version') -Value $pub -Encoding utf8 -NoNewline
+            }
+
+            Write-Host "  Installed from download: $finalName" -ForegroundColor Green
+            & (Join-Path $binDir 'grok.exe') --version 2>&1 | ForEach-Object { Write-Host "  $_" }
+            return $true
+        }
+
+        for ($attempt = 1; $attempt -le $grokMaxAttempts; $attempt++) {
+            $grokOut = & grok update 2>&1
+            $grokOut | ForEach-Object { Write-Host $_ }
+            $grokCode = $LASTEXITCODE
+            $grokText = ($grokOut | Out-String)
+
+            if ($grokCode -eq 0) {
+                $grokOk = $true
+                break
+            }
+
+            $isLock = $grokText -match '(?i)cannot access the file because it is being used by another process|os error 32'
+            if ($isLock) {
+                Write-Warning "Grok Build update hit a file lock (attempt $attempt/$grokMaxAttempts). Waiting for AV/indexer…"
+                Start-Sleep -Seconds (3 * $attempt)
+                if (Install-GrokFromDownloads) {
+                    $grokOk = $true
+                    break
+                }
+                continue
+            }
+
+            Write-Warning "Grok Build update failed (exit $grokCode)."
+            break
+        }
+
+        if (-not $grokOk) {
+            Write-Warning 'Grok Build: trying manual install from leftover downloads…'
+            $grokOk = Install-GrokFromDownloads
+        }
+
+        $results['Grok Build'] = if ($grokOk) { 'OK' } else { 'FAILED' }
+        if (-not $grokOk) {
+            Write-Warning 'Grok Build: update failed. Close any running grok/agent processes and retry, or exclude %USERPROFILE%\.grok from real-time AV scanning.'
+        }
+    } catch {
+        $results['Grok Build'] = 'FAILED'
+        Write-Warning "Grok Build: $_"
+    }
 }
 
 # ── Summary ────────────────────────────────────────────────────────────────────
