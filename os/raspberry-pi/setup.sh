@@ -103,8 +103,9 @@ run_ensure ensure-node
 run_ensure ensure-gh
 run_ensure ensure-agent-sudo
 run_ensure ensure-gh-auth
+run_ensure ensure-cargo-update
 
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Review ~/.bashrc for WSL-specific paths (e.g. /mnt/c/...) and adjust for the Pi."
 echo "Agent auth: ensure-agent-sudo and ensure-gh-auth (one-time)."
-echo "Tools: ensure-cli-tools / ensure-oh-my-posh / ensure-uv / ensure-node / ensure-gh (best-effort)."
+echo "Tools: ensure-cli-tools / ensure-oh-my-posh / ensure-uv / ensure-node / ensure-gh / ensure-cargo-update (best-effort)."

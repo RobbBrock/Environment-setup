@@ -332,16 +332,36 @@ if (Get-Command choco -ErrorAction SilentlyContinue) {
     } catch { $results['Chocolatey'] = 'FAILED'; Write-Warning "Chocolatey: $_" }
 }
 
-# ── cargo ──────────────────────────────────────────────────────────────────────
+# ── Rust toolchain + cargo crates ─────────────────────────────────────────────
+$cargoHomeBin = Join-Path $env:USERPROFILE '.cargo\bin'
+if (Test-Path $cargoHomeBin) {
+    $env:Path = "$cargoHomeBin;$env:Path"
+}
+if (Get-Command rustup -ErrorAction SilentlyContinue) {
+    Write-Section 'Rust toolchain (rustup)'
+    try {
+        rustup update
+        if ($LASTEXITCODE -ne 0) { throw "rustup update exited with code $LASTEXITCODE" }
+        $results['Rust toolchain'] = 'OK'
+    } catch { $results['Rust toolchain'] = 'FAILED'; Write-Warning "Rust toolchain: $_" }
+}
 if (Get-Command cargo -ErrorAction SilentlyContinue) {
     Write-Section 'cargo'
     try {
+        if (-not (Get-Command cargo-install-update -ErrorAction SilentlyContinue)) {
+            Write-Host '  Installing cargo-update...' -ForegroundColor Yellow
+            cargo install cargo-update
+            if ($LASTEXITCODE -ne 0) { throw "cargo install cargo-update exited with code $LASTEXITCODE" }
+            if (Test-Path $cargoHomeBin) { $env:Path = "$cargoHomeBin;$env:Path" }
+        }
         if (Get-Command cargo-install-update -ErrorAction SilentlyContinue) {
             cargo install-update --all
+            if ($LASTEXITCODE -ne 0) { throw "cargo install-update --all exited with code $LASTEXITCODE" }
+            $results['cargo'] = 'OK'
         } else {
             Write-Host '  Tip: run "cargo install cargo-update" to enable cargo package updates.' -ForegroundColor Yellow
+            $results['cargo'] = 'SKIPPED_NO_CARGO_UPDATE'
         }
-        $results['cargo'] = 'OK'
     } catch { $results['cargo'] = 'FAILED'; Write-Warning "cargo: $_" }
 }
 

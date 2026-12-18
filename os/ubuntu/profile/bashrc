@@ -120,6 +120,7 @@ if [ -d "$DOTNET_ROOT" ]; then
 fi
 _path_prepend "$HOME/.npm-global/bin"
 _path_prepend "$HOME/.grok/bin"
+_path_prepend "$HOME/.cargo/bin"
 [ -d "$HOME/.local/bin" ] && _path_prepend "$HOME/.local/bin"
 export PATH
 

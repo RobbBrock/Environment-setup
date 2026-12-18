@@ -67,6 +67,7 @@ fi
 _path_prepend "$HOME/.npm-global/bin"
 _path_prepend "$HOME/.local/bin"
 _path_prepend "$HOME/.grok/bin"
+_path_prepend "$HOME/.cargo/bin"
 export PATH
 export GITHUB_TOKEN="$(gh auth token 2>/dev/null || true)"
 export BRAVE_API_KEY="${BRAVE_API_KEY:-}"

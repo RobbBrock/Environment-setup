@@ -45,7 +45,9 @@ system python3: skip global pip upgrades (PEP 668 externally-managed). Use uv/pi
   OK   uv tools
   .    pip (SKIPPED_SYSTEM)
   .    gem (SKIPPED_NOT_WRITABLE)   # when applicable
-  .    cargo (SKIPPED_NO_CARGO_UPDATE)
+  .    cargo (SKIPPED_NO_CARGO_UPDATE)   # only if cargo-update install failed
+  OK   Rust toolchain
+  OK   cargo
 ```
 
 Only lines like `FAIL <name> (...)` should produce a non-zero exit code.
