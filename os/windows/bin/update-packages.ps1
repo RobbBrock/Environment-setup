@@ -845,10 +845,14 @@ if ($results.Count -eq 0) {
     Write-Host '  No supported package managers detected.' -ForegroundColor Yellow
 } else {
     foreach ($k in $results.Keys) {
-        $ok    = $results[$k] -eq 'OK'
-        $icon  = if ($ok) { '✓' } else { '✗' }
-        $color = if ($ok) { 'Green' } else { 'Red' }
-        Write-Host "  $icon $k" -ForegroundColor $color
+        $status = [string]$results[$k]
+        if ($status -eq 'OK') {
+            Write-Host "  ✓ $k" -ForegroundColor Green
+        } elseif ($status -match '^(SKIP|MISSING|SKIPPED)') {
+            Write-Host "  · $k ($status)" -ForegroundColor DarkGray
+        } else {
+            Write-Host "  ✗ $k ($status)" -ForegroundColor Red
+        }
     }
 }
 Write-Host ('─' * 50 + "`n") -ForegroundColor DarkGray
