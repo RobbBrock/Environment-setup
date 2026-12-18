@@ -15,7 +15,8 @@
 | pip (system) | **Skipped** under PEP 668 / no `VIRTUAL_ENV` → summary `. pip (SKIPPED_SYSTEM)`, **not** FAIL |
 | pipx / uv | Shared modules when installed |
 | gem | Checks gem-home writability; permission errors during updates become `. gem (SKIPPED_NOT_WRITABLE)`; other update errors remain failures |
-| cargo | Skips unless `cargo-install-update` is present |
+| cargo | Prepends `~/.cargo/bin`; installs `cargo-update` when missing; `cargo install-update --all` |
+| Rust toolchain | `rustup update` if present; else `brew upgrade rust` when the formula is installed |
 | Summary | `OK` / `. SKIP*` / `FAIL` — only real failures set exit status ≠ 0 |
 
 ### Prior false failures (resolved)

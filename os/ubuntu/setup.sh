@@ -156,7 +156,10 @@ run_ensure ensure-agent-sudo
 # gh auth for non-interactive agents (token / Windows import / status)
 run_ensure ensure-gh-auth
 
+# cargo-update when cargo/rust is present (~/.cargo/bin on PATH)
+run_ensure ensure-cargo-update
+
 echo "Done. Open a new terminal (preferred) or: source ~/.bashrc"
 echo "Optional: cp ~/.config/environment-setup/secrets.env.example ~/.config/environment-setup/secrets.env"
 echo "Agent auth: ensure-agent-sudo (one-time sudo password) and ensure-gh-auth (or gh auth login)."
-echo "Tools: ensure-cli-tools / ensure-oh-my-posh / ensure-uv / ensure-node / ensure-gh (best-effort during setup)."
+echo "Tools: ensure-cli-tools / ensure-oh-my-posh / ensure-uv / ensure-node / ensure-gh / ensure-cargo-update (best-effort during setup)."

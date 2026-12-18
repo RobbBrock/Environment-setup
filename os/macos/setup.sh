@@ -116,7 +116,8 @@ run_ensure ensure-node
 run_ensure ensure-gh
 run_ensure ensure-agent-sudo
 run_ensure ensure-gh-auth
+run_ensure ensure-cargo-update
 
 echo "Done. Open a new terminal (preferred) or: source ~/.zshrc"
 echo "Agent auth: ensure-agent-sudo and ensure-gh-auth (one-time)."
-echo "Tools: ensure-oh-my-posh / ensure-uv / ensure-node / ensure-eza / ensure-gh (best-effort)."
+echo "Tools: ensure-oh-my-posh / ensure-uv / ensure-node / ensure-eza / ensure-gh / ensure-cargo-update (best-effort)."

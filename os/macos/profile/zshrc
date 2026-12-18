@@ -44,6 +44,7 @@ if [ -d "$DOTNET_ROOT" ]; then
 fi
 _path_prepend "$HOME/.npm-global/bin"
 _path_prepend "$HOME/.grok/bin"
+_path_prepend "$HOME/.cargo/bin"
 _path_prepend "$HOME/.local/bin"
 export PATH
 unset -f _path_prepend 2>/dev/null || true

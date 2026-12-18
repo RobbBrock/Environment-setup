@@ -33,7 +33,7 @@ Typical managers touched (when present):
 5. npm (global)  
 6. uv tools (`uv tool upgrade --all`)  
 7. pip (via `python -m pip`, with SAC shim repair)  
-8. pipx, Chocolatey, cargo, gem, mise (if installed)  
+8. pipx, Chocolatey; **Rust** (`rustup update` if present) + **cargo** (auto-install `cargo-update`, then `cargo install-update --all`); gem, mise (if installed)  
 9. .NET SDKs — each installed **stable** major via `winget` (`Microsoft.DotNet.SDK.<N>`); if any prerelease/RC SDK is installed, also refresh `Microsoft.DotNet.SDK.Preview` (install fallback for VS/ARP)  
 10. Copilot CLI, Grok Build  
 

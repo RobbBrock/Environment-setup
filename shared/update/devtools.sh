@@ -3,13 +3,54 @@ need() { command -v "$1" >/dev/null 2>&1; }
 record() { RESULTS+=("$1|$2"); }
 echo_section() { echo ""; echo "=========================================="; echo " $1"; echo "=========================================="; }
 
+# cargo install puts binaries in ~/.cargo/bin (not always on default PATH).
+case ":${PATH}:" in
+  *":${HOME}/.cargo/bin:"*) ;;
+  *) export PATH="${HOME}/.cargo/bin:${PATH}" ;;
+esac
+
+# Prefer rustup when present; otherwise refresh Homebrew rust if installed on request.
+if need rustup; then
+  echo_section "Rust toolchain (rustup)"
+  if rustup update; then
+    record "Rust toolchain" OK
+  else
+    record "Rust toolchain" FAILED
+  fi
+elif need brew && brew list --formula rust >/dev/null 2>&1; then
+  echo_section "Rust toolchain (Homebrew)"
+  if brew upgrade rust; then
+    record "Rust toolchain" OK
+  else
+    # brew upgrade exits non-zero when already current on some versions; treat as OK if rustc works.
+    if need rustc; then
+      echo "  rust already current or upgrade no-op: $(rustc --version 2>/dev/null || true)"
+      record "Rust toolchain" OK
+    else
+      record "Rust toolchain" FAILED
+    fi
+  fi
+fi
+
 if need cargo; then
   echo_section "cargo"
+  if ! need cargo-install-update; then
+    echo "Installing cargo-update (enables cargo install-update)..."
+    if cargo install cargo-update; then
+      case ":${PATH}:" in
+        *":${HOME}/.cargo/bin:"*) ;;
+        *) export PATH="${HOME}/.cargo/bin:${PATH}" ;;
+      esac
+    else
+      echo 'Tip: cargo install cargo-update'
+      record cargo SKIPPED_NO_CARGO_UPDATE
+    fi
+  fi
   if need cargo-install-update; then
     cargo install-update --all && record cargo OK || record cargo FAILED
-  else
-    echo 'Tip: cargo install cargo-update'
-    record cargo SKIPPED_NO_CARGO_UPDATE
+  elif need cargo; then
+    # install attempt failed above
+    :
   fi
 fi
 if need gem; then
