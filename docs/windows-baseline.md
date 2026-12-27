@@ -49,6 +49,32 @@ Typical managers touched (when present):
 - Prefer Windows PowerShell at the machine root for general host maintenance (not WSL), unless the task is Linux-specific.
 - Prefer `python -m pip` over bare `pip.exe` for reliability under SAC.
 
+## Update-GitHub-Repos
+
+Syncs local clones under `S:\GitHub\<account>\<repo>` with remotes (fetch + fast-forward default branch + submodules).
+
+| File | Role |
+|------|------|
+| `os/windows/bin/Update-GitHub-Repos.ps1` | Implementation |
+| `os/windows/bin/Update-GitHub-Repos.cmd` | PATH launcher |
+| `%USERPROFILE%\.local\bin\Update-GitHub-Repos.*` | Installed copies |
+
+```powershell
+Update-GitHub-Repos --help
+Update-GitHub-Repos                          # all accounts under S:\GitHub
+Update-GitHub-Repos -Account RobbBrock       # one account
+Update-GitHub-Repos -SwitchToDefault         # move clean feature checkouts onto default first
+Update-GitHub-Repos -RegisterScheduledTask -DailyAt 06:30   # daily Task Scheduler job
+```
+
+**Daily automation (recommended):** Windows Task Scheduler, current user, morning off-hours. Register with the switch above, or create a task manually:
+
+- Program: `pwsh.exe`
+- Args: `-NoProfile -File %USERPROFILE%\.local\bin\Update-GitHub-Repos.ps1 -Quiet`
+- Non-interactive git auth required (GCM, `gh auth setup-git`, or SSH agent)
+
+Safety defaults: no force checkout of dirty trees, no merge/rebase (ff-only only), submodule pins follow the parent commit (`update --init`, not `--remote` unless requested).
+
 ## Related doc
 
 - [application-control-and-tooling.md](application-control-and-tooling.md)

@@ -68,3 +68,25 @@ pwsh -File .\os\windows\bin\Install-WarpCursorAgentMcp.ps1
 Requires Node.js, Cursor CLI (`cursor-agent login`), and a Warp restart after install. Use forward-slash paths in MCP JSON on Windows.
 
 After setup installs scripts into `~\.local\bin`, you can also run `Install-WarpCursorAgentMcp.ps1` from PATH if that directory is on PATH.
+
+## Update-GitHub-Repos (local clone sync)
+
+Keeps every `S:\GitHub\<account>\<repo>` working tree current with its GitHub remote:
+
+- Resolves the **default branch** (`origin/HEAD`, else `main`/`master`/…)
+- `git fetch --all --prune` then `git pull --ff-only` when already on that branch and clean
+- `git submodule sync` + `update --init --recursive` after a successful pull
+
+```powershell
+# After setup.ps1 (or copy from os/windows/bin)
+Update-GitHub-Repos --help
+Update-GitHub-Repos
+Update-GitHub-Repos -Account RobbBrock -Repo Environment-setup
+Update-GitHub-Repos -RegisterScheduledTask -DailyAt 06:30
+```
+
+Sources: `os/windows/bin/Update-GitHub-Repos.ps1` + `.cmd` launcher → installed to `~\.local\bin`.
+
+Daily runs: prefer **Task Scheduler** via `-RegisterScheduledTask` (current user, interactive logon). Ensure Git Credential Manager / `gh auth` / SSH agent can fetch without a prompt. Logs default to `%USERPROFILE%\.local\log\Update-GitHub-Repos.log`.
+
+See also [docs/windows-baseline.md](../../docs/windows-baseline.md#update-github-repos).
