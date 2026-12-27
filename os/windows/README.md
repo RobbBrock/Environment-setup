@@ -22,4 +22,4 @@ After setup or theme changes, open a **new** Warp/terminal tab (do not `. $PROFI
 
 Setup also runs `Ensure-OhMyPosh.ps1`, which keeps a real `oh-my-posh.exe` under `~/.local/bin` (AppX/WindowsApps aliases are 0-byte and break the cached init script) and clears a stale `oh-my-posh.init.ps1` when needed.
 
-See [TOOLS.md](TOOLS.md) for uv, oh-my-posh, git, etc.
+See [TOOLS.md](TOOLS.md) for uv, oh-my-posh, git, `Update-GitHub-Repos`, etc.
